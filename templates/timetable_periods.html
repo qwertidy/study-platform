@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% block title %}填寫節次時間{% endblock %}
+{% block content %}
+<div class="narrow">
+<a class="back-link" href="{% url 'import_timetable' %}">← 重新選擇檔案</a>
+<div class="page-head"><div><h1>填寫節次時間</h1><p class="muted">圖片只有節次，沒有讀到完整的時間。請依學校的節次表填寫，下一步再確認課程。</p></div></div>
+<form class="panel" method="post">{% csrf_token %}
+<fieldset class="period-tool"><legend>依規律填入</legend><p class="help" style="margin:0 0 10px">每一列依序往下推算，午休後的節次請再核對。</p><div class="form-row four">
+<div class="field"><label for="first">第一列開始</label><input type="time" id="first" value="08:10"></div>
+<div class="field"><label for="length">每節分鐘</label><input type="number" id="length" value="50" min="10" max="240"></div>
+<div class="field"><label for="pause">下課分鐘</label><input type="number" id="pause" value="10" min="0" max="120"></div>
+<div class="field"><label>&nbsp;</label><button type="button" id="fill" class="secondary">填入下方</button></div></div></fieldset>
+{% for row in rows %}<fieldset class="period-row" data-number="{{ row.number }}"><legend>第 {{ row.label }} 節</legend><div class="pair">
+<div><label class="small" for="{{ row.form.start.id_for_label }}">開始</label>{{ row.form.start }}{{ row.form.start.errors }}</div><div><label class="small" for="{{ row.form.end.id_for_label }}">結束</label>{{ row.form.end }}{{ row.form.end.errors }}</div></div></fieldset>{% endfor %}
+<button type="submit">繼續</button>
+</form>
+</div>
+<script>
+document.getElementById('fill').addEventListener('click', () => {
+  const [hour, minute] = document.getElementById('first').value.split(':').map(Number);
+  const length = Number(document.getElementById('length').value), pause = Number(document.getElementById('pause').value);
+  const clock = total => `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+  for (const row of document.querySelectorAll('.period-row')) {
+    const start = hour * 60 + minute + Number(row.dataset.number) * (length + pause);
+    if (Number.isNaN(start) || start + length >= 1440) continue;
+    const [from, to] = row.querySelectorAll('input');
+    from.value = clock(start);
+    to.value = clock(start + length);
+  }
+});
+</script>
+{% endblock %}

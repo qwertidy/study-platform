@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+{% block title %}辨識公告{% endblock %}
+{% block content %}
+<div class="narrow">
+<div class="page-head"><div><h1 role="status" id="state">準備辨識公告</h1><p class="muted">通常幾秒內完成。辨識在這台電腦上進行，圖片不會傳到外部。</p></div></div>
+<div class="panel">
+  <img class="notice-image" src="{% url 'task_import_image' notice.pk %}" alt="上傳的公告">
+  <div class="actions" style="margin-top:20px"><form id="run" method="post" action="{% url 'recognise_task_import' notice.pk %}">{% csrf_token %}<button type="submit">開始辨識</button></form><a class="button secondary" href="?manual=1">改為手動輸入</a></div>
+</div>
+</div>
+<script>
+const form = document.getElementById('run');
+form.addEventListener('submit', () => {
+  document.getElementById('state').textContent = '正在辨識公告…';
+  form.querySelector('button').disabled = true;
+});
+form.requestSubmit();
+</script>
+{% endblock %}

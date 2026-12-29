@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+{% block title %}找學習資料{% endblock %}
+{% block content %}
+<a class="back-link" href="{% if step %}{% url 'task_detail' step.task_id %}{% else %}{% url 'course_detail' course.pk %}{% endif %}">← 返回{% if step %}{{ step.task.title }}{% else %}{{ course.name }}{% endif %}</a>
+<div class="page-head"><div><h1>找學習資料</h1><p class="muted">{% if step %}步驟「{{ step.title }}」{% else %}{{ course.name }}{% endif %}</p></div></div>
+{% include 'includes/learning_nav.html' with here='search' %}
+<form class="panel web-search" method="get" role="search">
+  <label class="skip" for="q">搜尋關鍵字</label><input id="q" type="search" name="q" value="{{ question }}" maxlength="100" placeholder="輸入關鍵字" required>
+  <div class="actions"><button type="submit">搜尋</button>
+  <button type="submit" class="secondary" formaction="https://www.google.com/search" formtarget="_blank">用 Google 搜尋</button>
+  <button type="submit" class="secondary" formaction="https://www.google.com/search" formtarget="_blank" name="tbm" value="vid">Google 影片</button>
+  <button type="submit" class="secondary" formaction="https://scholar.google.com/scholar" formtarget="_blank">Google 學術搜尋</button></div>
+  <p class="small muted">按下按鈕後，關鍵字會送到對應的網站，請不要輸入個人資料。「搜尋」會查維基百科和 Stack Overflow。</p>
+</form>
+{% if error %}<p class="message error" style="margin-top:20px">{{ error }}。</p>
+{% elif searched %}
+{% if missing %}<p class="notice" style="margin-top:20px">這次沒有取得{% for site in missing %} {{ site }}{% endfor %} 的結果，可以過一會兒再搜尋。</p>{% endif %}
+{% if rows %}
+{% if summary_error %}<p class="message error" style="margin-top:20px">{{ summary_error }}。</p>
+{% elif summary %}<section class="panel" style="margin-top:20px"><h2>重點整理</h2><p class="small muted">由這台電腦上的 AI 依下列網頁整理，可能有誤，請開啟原網頁確認。</p>{% include 'includes/cited.html' with sentences=summary %}</section>
+{% elif summary is not None %}<p class="notice" style="margin-top:20px">這些網頁的內容不足以整理重點，請換個關鍵字，或直接開啟下方的網頁。</p>{% endif %}
+{% if not summary %}<form method="post" action="?q={{ searched|urlencode }}" data-wait="正在讀取網頁並整理重點，通常要幾秒…" style="margin-top:20px">{% csrf_token %}<input type="hidden" name="action" value="summary"><button type="submit" class="secondary">用 AI 整理重點</button> <span class="small muted" role="status"></span></form>{% endif %}
+<ol class="web-results">{% for row in rows %}<li>
+  <p class="small muted">{{ row.page.site }}</p>
+  <h2><a href="{{ row.page.url }}" target="_blank" rel="noopener noreferrer">{{ row.page.title }}</a></h2>
+  <p>{{ row.page.text }}</p>
+  {% if step %}{% if row.kept %}<span class="tag done">已加入</span>{% else %}<form method="post" action="{% url 'add_source' step.task_id step.pk %}">{% csrf_token %}<input type="hidden" name="token" value="{{ row.token }}"><button type="submit" class="secondary compact" aria-label="把 {{ row.page.title }} 加到步驟">加到步驟</button></form>{% endif %}{% endif %}
+</li>{% endfor %}</ol>
+<p class="small muted">摘要取自維基百科與 Stack Overflow，依 CC BY-SA 授權。內容由網友編寫，請與課堂教材對照。</p>
+{% else %}<div class="empty" style="margin-top:20px"><p>找不到「{{ searched }}」的相關網頁。可以換成較短的關鍵字，或改用 Google 搜尋。</p></div>{% endif %}
+{% endif %}
+{% if step %}
+<details class="panel" style="margin-top:20px"{% if form.errors %} open{% endif %}><summary>加入自己找到的網頁</summary><form method="post" action="{% url 'add_source' step.task_id step.pk %}" style="margin-top:14px">{% csrf_token %}{% include 'includes/fields.html' %}<button type="submit">加到步驟</button></form></details>
+{% if sources %}<section class="panel" style="margin-top:20px"><h2>已加到這個步驟</h2><ul class="rows">{% for source in sources %}<li><span>{% include 'includes/source_name.html' %}</span><form method="post" action="{% url 'delete_source' source.pk %}">{% csrf_token %}<button type="submit" class="danger compact" aria-label="移除 {{ source.title }}">移除</button></form></li>{% endfor %}</ul></section>{% endif %}
+{% endif %}
+{% include 'includes/wait.html' %}
+{% endblock %}

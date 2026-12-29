@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% load planner_ui %}
+{% block title %}拆成多筆課業{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'confirm_task_import' notice.pk %}">← 改成只建立一筆</a>
+<div class="page-head"><div><h1>拆成多筆課業</h1><p class="muted">請對照{% if notice.image %}原圖{% else %}原文{% endif %}修正，並取消勾選不需要的項目。</p></div></div>
+<div class="compare">
+  <section>{% if notice.image %}<a href="{% url 'task_import_image' notice.pk %}" target="_blank" rel="noopener"><img class="notice-image" src="{% url 'task_import_image' notice.pk %}" alt="上傳的公告，點選可放大"></a>{% else %}<div class="panel"><h2>原文</h2><p>{{ notice.text|linebreaksbr }}</p></div>{% endif %}</section>
+  <form method="post">{% csrf_token %}{{ rows.management_form }}{{ rows.non_form_errors }}
+    {% for row, source in pairs %}<section class="panel" style="margin-bottom:16px">{% if source.text %}<p class="small muted" style="margin-bottom:10px">公告寫的是「{{ source.text }}」{% if source.reason %}<br><span class="tag late">待確認</span> {{ source.reason }}，請自行填寫期限。{% elif not source.time %}<br><span class="tag late">待確認</span> 沒有寫明時間，請自行填寫。{% endif %}</p>{% endif %}{% include 'includes/fields.html' with form=row %}</section>{% endfor %}
+    <section class="panel">{% include 'includes/fields.html' %}<button type="submit">建立勾選的課業</button></section>
+  </form>
+</div>
+{% endblock %}

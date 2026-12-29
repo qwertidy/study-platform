@@ -1,0 +1,1 @@
+{% if source.url %}<a href="{{ source.url }}" target="_blank" rel="noopener noreferrer">{{ source.title }}</a>{% else %}{{ source.title }}，第 {{ source.page }} 頁{% if not source.document %} <span class="tag late">講義已刪除</span>{% endif %}{% endif %}

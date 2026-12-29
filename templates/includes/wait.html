@@ -1,0 +1,7 @@
+<script>
+document.querySelectorAll('form[data-wait]').forEach(form => {
+  const button = form.querySelector('button'), state = form.querySelector('[role=status]');
+  form.addEventListener('submit', () => { state.textContent = form.dataset.wait; setTimeout(() => button.disabled = true); });
+  addEventListener('pageshow', () => { state.textContent = ''; button.disabled = false; });
+});
+</script>

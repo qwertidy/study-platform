@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% load planner_ui %}
+{% block title %}可行的調整{% endblock %}
+{% block content %}
+<div class="narrow">
+<a class="back-link" href="{{ back }}">← 返回候選讀書安排</a>
+<div class="page-head"><div><h1>可行的調整</h1><p class="muted">{% if short %}還有 {{ short|duration }}的工作排不進去。下列做法都已重新試排，選擇後才會變更。{% else %}目前沒有因為時間不夠而排不進去的工作。{% endif %}</p></div></div>
+{% if options %}
+{% if error %}<p class="message error">{{ error }}。下列做法由規則計算，不受影響。</p>{% endif %}
+{% if sentences %}<section class="panel"><h2>AI 建議先考慮：{{ suggested }}</h2>{% for text in sentences %}<p>{{ text }}</p>{% endfor %}<p class="small muted">由這台電腦上的 AI 依下列計算結果撰寫，僅供參考。</p></section>
+{% else %}<form method="post" data-wait="正在比較各種做法，通常要幾秒…" style="margin-bottom:20px">{% csrf_token %}<button type="submit" class="secondary">請 AI 說明怎麼選</button> <span class="small muted" role="status"></span></form>{% endif %}
+{% for option in options %}<section class="panel"><div class="section-head"><h2>{{ option.title }}</h2>{% if option.suggested %}<span class="tag soon">建議先考慮</span>{% endif %}</div>
+<ul style="margin:8px 0">{% for line in option.lines %}<li>{{ line }}</li>{% endfor %}</ul>
+<p>{% if option.left %}<span class="tag soon">還缺 {{ option.left|duration }}</span>{% else %}<span class="tag done">全部排得下</span>{% endif %}</p>
+<p class="small muted" style="margin:8px 0 12px">{{ option.cost }}</p>
+{% if option.token %}<form method="post">{% csrf_token %}<input type="hidden" name="token" value="{{ option.token }}"><button type="submit" class="secondary compact" aria-label="採用：{{ option.title }}">採用並重新預覽</button></form>{% else %}<a class="button secondary compact" href="{% url 'edit_task' option.task %}">修改期限</a>{% endif %}</section>{% endfor %}
+{% include 'includes/wait.html' %}
+{% elif short %}<div class="empty"><p>找不到單一做法可以改善。可以到「我的時間」增加讀書時間，或到課業調整步驟與期限。</p><div class="actions" style="justify-content:center"><a class="button" href="{% url 'time_settings' %}">設定我的時間</a><a class="button secondary" href="{% url 'task_list' %}">查看課業</a></div></div>{% endif %}
+</div>
+{% endblock %}

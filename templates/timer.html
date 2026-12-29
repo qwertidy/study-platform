@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+{% load planner_ui %}
+{% block title %}讀書計時{% endblock %}
+{% block content %}
+<div class="narrow">
+<a class="back-link" href="{% url 'dashboard' %}">← 返回我的課業</a>
+<div class="page-head"><div><h1>讀書計時</h1></div></div>
+{% if timer %}<section class="panel timer">
+<h2>{{ timer.step.title }}</h2><p class="course muted"><span class="dot" style="--c:{{ timer.step.task.course.color }}"></span>{{ timer.step.task.course.name }}，{{ timer.step.task.title }}</p>
+<p class="clock" role="timer" data-seconds="{{ timer.elapsed }}" data-running="{{ timer.running_since|yesno:'1,' }}"></p>
+<p class="small muted">{% if timer.running_since %}關閉頁面也會繼續計時。{% else %}已暫停。{% endif %}</p>
+<div class="actions"><form method="post" action="{% url 'change_timer' %}">{% csrf_token %}<button type="submit" name="action" value="finish">結束並登記進度</button> <button type="submit" name="action" value="{% if timer.running_since %}pause{% else %}resume{% endif %}" class="secondary">{% if timer.running_since %}暫停{% else %}繼續{% endif %}</button></form>
+<form method="post" action="{% url 'change_timer' %}" onsubmit="return confirm('放棄這次計時？不會登記進度。')">{% csrf_token %}<button type="submit" name="action" value="discard" class="danger">放棄</button></form></div>
+{% if timer.step.detail %}<details style="margin-top:16px" open><summary>要做的內容</summary><p>{{ timer.step.detail|linebreaksbr }}</p></details>{% endif %}
+{% if timer.step.result_check %}<p class="small" style="margin-top:12px">完成成果：{{ timer.step.result_check|linebreaksbr }}</p>{% endif %}
+</section>
+{% else %}<div class="empty"><p>目前沒有計時。從首頁的今日安排或課業的步驟按「開始計時」。</p></div>{% endif %}
+</div>
+{% endblock %}

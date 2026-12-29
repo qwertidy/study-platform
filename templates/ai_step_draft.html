@@ -1,0 +1,97 @@
+{% extends 'base.html' %}
+{% block title %}AI 步驟草案{% endblock %}
+{% block content %}
+<div class="narrow" style="max-width:800px">
+<a class="back-link" href="{% url 'task_detail' task.pk %}">← 返回 {{ task.title }}</a>
+<div class="page-head"><div><h1>AI 步驟草案</h1><p class="muted">{{ task.course.name }}，{{ task.title }}</p></div></div>
+<section class="panel">
+  <p>在這台電腦上執行的模型會依課業要求提出步驟，內容不會傳到外部。請核對工時、成果與前置關係，按下儲存後才會成為正式步驟。</p>
+  {% if not task.instructions.strip %}<p class="notice" style="margin:16px 0 0">這項課業還沒有填老師的要求，草案會比較籠統。建議先<a href="{% url 'edit_task' task.pk %}">補上要求</a>再產生。</p>{% endif %}
+  <div class="actions" style="margin-top:16px"><form method="post" onsubmit="const b=this.querySelector('button');b.textContent='產生中，首次啟動約需 1 分鐘…';setTimeout(()=>b.disabled=true)">{% csrf_token %}<input type="hidden" name="action" value="generate"><button type="submit"{% if formset %} class="secondary"{% endif %}>{% if formset %}重新產生草案{% else %}產生草案{% endif %}</button></form><a href="{% url 'add_step' task.pk %}">改為手動新增步驟</a></div>
+</section>
+{% if formset %}
+<form method="post" class="stack" style="margin-top:20px" id="draft">{% csrf_token %}{{ formset.management_form }}{{ formset.non_form_errors }}
+  <button type="submit" name="action" value="save" hidden></button>{# Enter in a field saves, as before #}
+  {% if outdated %}<p class="notice"><input type="hidden" name="seen" value="{{ current }}">產生這份草案後，課業的要求或期限改過。建議按上方的「重新產生草案」；確認內容仍然適用時，也可以直接儲存。</p>{% endif %}
+  {% include 'includes/estimate_hint.html' %}
+  <div id="rows" class="stack">{% for form in formset %}{% include 'includes/draft_row.html' with number=forloop.counter %}{% endfor %}</div>
+  <button type="button" class="secondary" id="add-row">新增一步</button>
+  <section class="panel"><h2 style="margin-bottom:10px">請 AI 修改草案</h2>
+    <div class="field"><label for="wish">想怎麼修改</label><input type="text" id="wish" name="wish" maxlength="300" autocomplete="off" value="{{ wish }}" placeholder="例如：寫程式那一步拆細一點，每步不要超過一小時"><p class="help">會依照目前畫面上的內容修改，包含你剛才改過的地方。</p></div>
+    <div class="actions"><button type="submit" name="action" value="revise" class="secondary" id="revise">依要求修改</button>{% if can_undo %}<button type="submit" name="action" value="undo" class="secondary" formnovalidate>恢復修改前的草案</button>{% endif %}</div></section>
+  {% if has_steps %}<fieldset class="panel"><legend class="skip">如何處理已有的步驟</legend><h2 style="margin-bottom:10px">這項課業已有步驟</h2><div class="choices">
+    <label><input type="radio" name="mode" value="replace"{% if mode == 'replace' %} checked{% endif %}> 取代 {{ replaceable }} 個未開始的步驟（已排入週曆的時段會一併移除，已有進度的步驟會保留）</label>
+    <label><input type="radio" name="mode" value="append"{% if mode == 'append' %} checked{% endif %}> 保留全部，加在後面</label></div></fieldset>{% endif %}
+  <div class="accept-bar actions"><button type="submit" name="action" value="save">確認並儲存步驟</button><strong id="total" class="num" role="status"></strong></div>
+</form>
+<template id="new-row">{% include 'includes/draft_row.html' with form=formset.empty_form number='' %}</template>
+<script>
+const rows = document.getElementById('rows');
+const count = document.getElementById('id_draft-TOTAL_FORMS');
+const addButton = document.getElementById('add-row');
+function refresh() {
+  const all = [...rows.children].map((row, index) => ({
+    row, number: index + 1,
+    gone: row.querySelector('[name$="-DELETE"]').checked,
+    title: row.querySelector('[name$="-title"]').value.trim(),
+    minutes: Number(row.querySelector('[name$="-minutes"]').value),
+  }));
+  let shown = 0, total = 0;
+  for (const item of all) {
+    item.row.classList.toggle('is-removed', item.gone);
+    item.label = item.gone ? '' : ++shown;
+    if (!item.gone) total += item.minutes || 0;
+    item.row.querySelector('[data-heading]').textContent = item.gone ? `已刪除：${item.title || '未命名'}` : `第 ${item.label} 步`;
+    item.row.querySelector('[data-long]').hidden = !(item.minutes > 90);
+    let options = 0;
+    for (const box of item.row.querySelectorAll('[data-depends] input')) {
+      const other = all[box.value - 1];
+      const usable = box.value < item.number && other && !other.gone;
+      const label = box.closest('label');
+      label.hidden = !usable;
+      if (usable) { options++; label.querySelector('span').textContent = `第 ${other.label} 步：${other.title || '未命名'}`; }
+    }
+    item.row.querySelector('[data-none]').hidden = options > 0;
+  }
+  const hours = Math.floor(total / 60), rest = total % 60;
+  document.getElementById('total').textContent = `${shown} 步，共 ${hours ? hours + ' 小時 ' : ''}${rest || !hours ? rest + ' 分' : ''}`;
+  addButton.disabled = all.length >= 12;
+}
+addButton.addEventListener('click', () => {
+  const index = rows.children.length;
+  const holder = document.createElement('div');
+  holder.innerHTML = document.getElementById('new-row').innerHTML.replaceAll('__prefix__', index);
+  const row = holder.firstElementChild;
+  rows.append(row);
+  count.value = index + 1;
+  refresh();
+  row.querySelector('[name$="-title"]').focus();
+});
+// Deleting a step passes the steps it waited for on to the steps that waited for it.
+document.getElementById('draft').addEventListener('change', event => {
+  if (!event.target.name.endsWith('-DELETE') || !event.target.checked) return;
+  const box = (row, number) => row.querySelector(`[data-depends] input[value="${number}"]`);
+  const removed = event.target.closest('[data-row]');
+  const number = [...rows.children].indexOf(removed) + 1;
+  for (const row of rows.children) {
+    if (row === removed || !box(row, number).checked) continue;
+    box(row, number).checked = false;
+    for (const before of removed.querySelectorAll('[data-depends] input:checked')) box(row, before.value).checked = true;
+  }
+  refresh();
+});
+document.getElementById('draft').addEventListener('input', refresh);
+document.getElementById('draft').addEventListener('click', () => setTimeout(refresh));
+refresh();
+const wish = document.getElementById('wish'), revise = document.getElementById('revise');
+wish.addEventListener('keydown', event => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); revise.click(); } });
+document.getElementById('draft').addEventListener('submit', event => {
+  if (event.submitter !== revise) return;
+  if (!wish.value.trim()) { event.preventDefault(); wish.focus(); return; }
+  revise.textContent = '修改中…';
+  setTimeout(() => { revise.disabled = true; });
+});
+</script>
+{% endif %}
+</div>
+{% endblock %}

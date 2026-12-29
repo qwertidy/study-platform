@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% load planner_ui %}
+{% block title %}讀書回顧{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'schedule_current' %}">← 返回讀書週曆</a>
+<div class="page-head"><div><h1>讀書回顧</h1><p class="muted num">{{ monday|date:'Y/n/j' }}–{{ sunday|date:'n/j' }}{% if is_this_week %}，本週{% endif %}</p></div><div class="actions"><a class="button secondary" href="?week={{ previous_week|date:'Y-m-d' }}">上一週</a>{% if next_week %}<a class="button secondary" href="?week={{ next_week|date:'Y-m-d' }}">下一週</a>{% endif %}</div></div>
+{% if error %}<p class="message error">{{ error }}。</p>{% endif %}
+{% if written %}<section class="panel"><h2>AI 回顧</h2>{% for text in written.review %}<p>{{ text }}</p>{% endfor %}{% if written.next %}<h3 style="margin-top:14px">接下來先做</h3><ol>{% for text in written.next %}<li>{{ text }}</li>{% endfor %}</ol>{% endif %}<p class="small muted">由這台電腦上的 AI 依下列統計撰寫，離開頁面後不會保留。</p></section>
+{% elif review.total %}<form method="post" action="?week={{ monday|date:'Y-m-d' }}" data-wait="正在整理這一週，通常要幾秒…" style="margin-bottom:20px">{% csrf_token %}<button type="submit" class="secondary">請 AI 寫這週的回顧</button> <span class="small muted" role="status"></span></form>{% endif %}
+<section class="panel"><h2>共讀 {{ review.total|duration }}</h2><p class="muted">前一週讀了 {{ review.previous|duration }}。只計算有登記進度的時間。</p>
+<ul class="bars">{% for day in review.days %}<li><span class="num">{{ day.date|date:'n/j（D）'|week }}</span><span class="bar" aria-hidden="true"><span style="width:{{ day.percent }}%"></span></span><span class="num">{% if day.minutes %}{{ day.minutes|duration }}{% else %}<span class="muted">沒有紀錄</span>{% endif %}</span></li>{% endfor %}</ul></section>
+{% if ahead %}<section class="panel"><h2>接下來</h2><p class="muted">未來七天可讀書 {{ ahead.free|duration }}，已排入 {{ ahead.planned|duration }}。</p>{% if attention %}<ul class="rows" style="margin-top:10px">{% for row in attention %}<li><span><a href="{% url 'task_detail' row.task.pk %}">{{ row.task.title }}</a><br><span class="small muted">{{ row.task.course.name }}，{{ row.message }}</span></span></li>{% endfor %}</ul><a class="button secondary compact" href="{% url 'schedule_preview' %}">預覽重新排程</a>{% else %}<p>14 天內到期的課業都已排入週曆。</p>{% endif %}</section>{% endif %}
+{% if review.courses %}<section class="panel"><h2>各課程</h2>
+<ul class="bars">{% for row in review.courses %}<li><a href="{% url 'course_detail' row.course.pk %}">{{ row.course.name }}</a><span class="bar" aria-hidden="true"><span style="width:{{ row.percent }}%;background:{{ row.course.color }}"></span></span><span class="num">{{ row.minutes|duration }}（{{ row.percent }}%）</span></li>{% endfor %}</ul></section>
+<section class="panel"><h2>進度紀錄</h2><ul class="rows">{% for row in review.logs %}<li><span><span class="num">{{ row.date|date:'n/j（D）'|week }}</span>　<a href="{% url 'task_detail' row.log.step.task_id %}">{{ row.log.step.title }}</a><br><span class="small muted">{{ row.log.step.task.course.name }}，{{ row.log.step.task.title }}{% if row.log.note %}：{{ row.log.note }}{% endif %}</span></span><span class="num">{{ row.log.minutes|duration }}</span></li>{% endfor %}</ul></section>
+{% else %}<div class="empty"><p>這一週沒有進度紀錄。讀完後從首頁登記，就會出現在這裡。</p></div>{% endif %}
+{% include 'includes/wait.html' %}
+{% endblock %}

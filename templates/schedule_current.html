@@ -1,0 +1,121 @@
+{% extends 'base.html' %}
+{% load static planner_ui %}
+{% block title %}我的讀書週曆{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{% static 'planner/fullcalendar.css' %}">
+<link rel="stylesheet" href="{% static 'planner/fullcalendar-monarch.css' %}">
+<link rel="stylesheet" href="{% static 'planner/fullcalendar-monarch-blue.css' %}">
+{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>我的讀書週曆</h1><p class="muted">{% if plan %}<a href="{% url 'schedule_versions' %}">目前版本</a>更新於 {{ plan.created_at|date:'Y/n/j H:i' }}。拖曳讀書安排可以改期，點選可以鎖定或移除，點選空白時段可以新增行程。{% else %}還沒有接受讀書安排。你可以先點選空白時段加入忙碌行程。{% endif %}</p></div>
+  <div class="actions"><a class="button secondary" href="{% url 'schedule_review' %}">讀書回顧</a><a class="button secondary" href="{% url 'schedule_export' %}">匯出行事曆</a><a class="button secondary" href="{% url 'add_busy' %}">新增忙碌行程</a>{% if plan %}<a class="button secondary" href="{% url 'schedule_item_add' %}">手動排入時段</a>{% endif %}<a class="button" href="{% url 'schedule_preview' %}">{% if plan %}重新排程{% else %}預覽讀書安排{% endif %}</a></div>
+</div>
+<div class="legend small">{% for course in legend %}<label class="course"><input type="checkbox" data-course="{{ course.pk }}" checked><span class="dot" style="--c:{{ course.color }}"></span>{{ course.name }}</label>{% endfor %}<span class="course"><span class="dot" style="--c:#bfe3d2"></span>可讀書時間</span><span class="course"><span class="dot" style="--c:{{ busy_color }}"></span>忙碌行程</span></div>
+<section id="calendar-actions" class="calendar-actions" hidden aria-live="polite">
+  <strong id="selected-time"></strong>
+  <div class="actions"><a id="add-study-at-time" class="button" href="{% url 'schedule_item_add' %}"{% if not plan %} hidden{% endif %}>排入讀書時段</a><a id="add-busy-at-time" class="button secondary" href="{% url 'add_busy' %}">新增忙碌行程</a><button id="close-calendar-actions" type="button" class="secondary">取消</button></div>
+</section>
+<p id="move-status" class="notice" role="status" hidden></p>
+<div id="study-calendar" aria-label="讀書安排與忙碌行程週曆"></div>
+<div id="calendar-fallback" class="calendar-grid">
+  {% for day in days %}
+  <section class="calendar-day">
+    <h2>{{ day.date|date:'n/j（D）'|week }}</h2>
+    {% for item in day.items %}
+    <a class="calendar-event" href="{% url 'schedule_item_edit' item.pk %}" style="--c:{{ item.step.task.course.color }};color:{{ item.step.task.course.color|on_color }}">
+      <strong>{{ item.start|date:'H:i' }}–{{ item.end|date:'H:i' }}</strong>
+      <span>{{ item.step.task.course.name }}｜{{ item.step.title }}</span>
+      {% if item.locked %}<small>🔒 已鎖定</small>{% endif %}
+    </a>
+    {% empty %}<p class="muted">無安排</p>{% endfor %}
+    <a href="{% url 'schedule_item_add' %}?date={{ day.date|date:'Y-m-d' }}">＋ 排入此日</a>
+  </section>
+  {% endfor %}
+</div>
+{{ events|json_script:"calendar-events" }}
+<script src="{% static 'planner/fullcalendar.global.js' %}"></script>
+<script src="{% static 'planner/fullcalendar-monarch.global.js' %}"></script>
+<script>
+(() => {
+  if (!window.FullCalendar) return;
+  const panel = document.getElementById('calendar-actions');
+  const selectedTime = document.getElementById('selected-time');
+  const studyLink = document.getElementById('add-study-at-time');
+  const busyLink = document.getElementById('add-busy-at-time');
+  const hidden = new Set();
+  const events = JSON.parse(document.getElementById('calendar-events').textContent);
+  const formatLocal = date => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-') + 'T' + [String(date.getHours()).padStart(2, '0'), String(date.getMinutes()).padStart(2, '0')].join(':');
+  const today = formatLocal(new Date()).slice(0, 10);
+  const next = events.filter(event => event.start && !event.allDay && !event.display && event.start >= today).sort((a, b) => a.start.localeCompare(b.start))[0];
+  const firstHour = `${String(Math.max(6, (next ? Number(next.start.slice(11, 13)) : 18) - 1)).padStart(2, '0')}:00:00`;
+  const addStudyUrl = studyLink.href;
+  const addBusyUrl = busyLink.href;
+  const chooseTime = (start, end, allDay) => {
+    if (allDay) {
+      start = new Date(start);
+      start.setHours(19, 0, 0, 0);
+      end = new Date(start.getTime() + 1800000);
+    }
+    const day = start.toLocaleDateString('zh-TW', {month: 'numeric', day: 'numeric', weekday: 'short'});
+    selectedTime.textContent = `${day} ${formatLocal(start).slice(11)}–${formatLocal(end).slice(11)}`;
+    studyLink.href = `${addStudyUrl}?start=${encodeURIComponent(formatLocal(start))}`;
+    busyLink.href = `${addBusyUrl}?start=${encodeURIComponent(formatLocal(start))}&end=${encodeURIComponent(formatLocal(end))}`;
+    panel.hidden = false;
+    panel.scrollIntoView({block: 'nearest'});
+  };
+  document.getElementById('close-calendar-actions').addEventListener('click', () => { panel.hidden = true; });
+  const calendar = new FullCalendar.Calendar(document.getElementById('study-calendar'), {
+    initialView: window.innerWidth < 650 ? 'timeGridDay' : 'timeGridWeek',
+    initialDate: new URLSearchParams(location.search).get('date') || undefined,
+    toolbarLayout: 'wrap',
+    firstDay: 1,
+    height: Math.max(460, Math.min(window.innerHeight - 120, 760)),
+    scrollTime: firstHour,
+    nowIndicator: true,
+    selectable: true,
+    selectMirror: true,
+    slotDuration: '00:30:00',
+    slotMinTime: '06:00:00',
+    slotMaxTime: '24:00:00',
+    allDaySlot: true,
+    allDayText: '截止',
+    headerToolbar: {left: 'prev,next today', center: 'title', right: 'timeGridDay,timeGridWeek,dayGridMonth'},
+    locale: 'zh-TW',
+    todayText: '今天', dayText: '日', weekTextLong: '週', monthText: '月', prevText: '往前', nextText: '往後', moreLinkText: '更多',
+    slotHeaderFormat: {hour: '2-digit', minute: '2-digit', hourCycle: 'h23'},
+    eventTimeFormat: {hour: '2-digit', minute: '2-digit', hourCycle: 'h23'},
+    events: (info, done) => done(events.filter(event => !hidden.has(event.course))),
+    dateClick: info => chooseTime(info.date, new Date(info.date.getTime() + 1800000), info.allDay),
+    select: info => chooseTime(info.start, info.end, info.allDay),
+    eventDurationEditable: false,
+    eventAllow: drop => !drop.allDay,
+    eventDrop: async info => {
+      const status = document.getElementById('move-status');
+      const body = new URLSearchParams({start: formatLocal(info.event.start), csrfmiddlewaretoken: '{{ csrf_token }}'});
+      let error = '無法儲存，請檢查網路後再試一次';
+      try {
+        const response = await fetch(info.event.extendedProps.move, {method: 'POST', body});
+        const answer = await response.json();
+        if (response.ok) {
+          window.location.assign(`?date=${formatLocal(info.event.start).slice(0, 10)}`);
+          return;
+        }
+        error = answer.error;
+      } catch { /* keep the general message */ }
+      info.revert();
+      status.textContent = `沒有改期：${error}。`;
+      status.hidden = false;
+      status.scrollIntoView({block: 'nearest'});
+    },
+    eventClick: info => { info.jsEvent.preventDefault(); if (info.event.url) window.location.assign(info.event.url); },
+  });
+  calendar.render();
+  for (const box of document.querySelectorAll('[data-course]')) box.addEventListener('change', () => {
+    if (box.checked) hidden.delete(Number(box.dataset.course)); else hidden.add(Number(box.dataset.course));
+    calendar.refetchEvents();
+  });
+  document.getElementById('calendar-fallback').hidden = true;
+})();
+</script>
+{% endblock %}

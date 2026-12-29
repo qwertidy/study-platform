@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% load planner_ui %}
+{% block title %}查看版本{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'schedule_versions' %}">← 返回歷史版本</a>
+<div class="page-head"><div><h1>{{ plan.created_at|date:'Y/n/j（D）H:i'|week }} 的安排</h1><p class="muted">{{ plan.get_source_display }}，{% if plan.active %}目前正在使用。{% else %}不會影響目前的週曆。{% endif %}</p></div></div>
+{% if not plan.active %}<section class="panel"><h2>恢復這個版本</h2>
+{% if usable %}<p>可以恢復 {{ usable|length }} 段還沒開始的時間，取代目前週曆上之後的安排。已登記的進度不會改變，目前的安排也會留在歷史版本。</p>
+<form method="post" action="{% url 'restore_version' plan.pk %}" onsubmit="return confirm('用這個版本取代目前之後的安排？')" style="margin-top:12px">{% csrf_token %}<button type="submit">恢復可用的時段</button></form>
+{% else %}<p class="muted">沒有可以恢復的時段：都已經過去，或不符合目前的條件。</p>{% endif %}
+{% if dropped %}<details style="margin-top:14px"><summary>不會恢復的時段（{{ dropped|length }}）</summary><ul class="rows">{% for item in dropped %}<li><span><strong class="num">{{ item.slot.start|date:'n/j（D）H:i'|week }}–{{ item.slot.end|date:'H:i' }}</strong>　{{ item.slot.step.title }}</span><span class="small muted">{{ item.message }}</span></li>{% endfor %}</ul></details>{% endif %}</section>{% endif %}
+{% if days %}<section class="panel">{% for day in days %}<div class="day"><div><h2>{{ day.date|date:'n/j（D）'|week }}</h2><p class="small muted">{{ day.minutes|duration }}</p></div><div class="day-blocks">{% for block in day.blocks %}<div class="slot" style="--c:{{ block.step.task.course.color }}"><span class="time">{{ block.start|date:'H:i' }}–{{ block.end|date:'H:i' }}</span><span class="text"><strong>{{ block.step.title }}</strong><br><span class="small">{{ block.step.task.course.name }}，{{ block.step.task.title }}</span></span>{% if block.log %}<span class="tag done">✓ 已登記</span>{% elif block.locked %}<span class="small">🔒 已鎖定</span>{% endif %}</div>{% endfor %}</div></div>{% endfor %}</section>
+{% else %}<div class="empty"><p>這個版本沒有任何時段。</p></div>{% endif %}
+{% endblock %}

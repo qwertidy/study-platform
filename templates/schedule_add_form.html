@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% block title %}手動排入讀書時間{% endblock %}
+{% block content %}
+<div class="narrow">
+<a class="back-link" href="{% url 'schedule_current' %}">← 返回讀書週曆</a>
+<div class="page-head"><div><h1>手動排入讀書時間</h1><p class="muted">每次排入 30 分鐘；不可拆分的步驟會一次排入全部時間。儲存前會檢查可用時間、忙碌行程、期限與前置步驟。</p></div></div>
+<form class="panel" method="post">{% csrf_token %}{% include 'includes/fields.html' %}<div class="actions"><button type="submit">加入週曆</button><a class="button secondary" href="{% url 'schedule_current' %}">取消</a></div></form>
+</div>
+{% endblock %}

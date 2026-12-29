@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+{% load planner_ui %}
+{% block title %}{{ task.title }}{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'dashboard' %}">← 返回我的課業</a>
+<div class="page-head">
+  <div>
+    <h1>{{ task.title }}</h1>
+    <div class="facts"><span class="course"><span class="dot" style="--c:{{ task.course.color }}"></span><a href="{% url 'course_detail' task.course.pk %}">{{ task.course.name }}</a></span><span>{{ task.get_kind_display }}</span><span class="num">{% if task.deadline %}{{ task.deadline|date:'Y/n/j（D）H:i'|week }} 截止{% else %}<a href="{% url 'edit_task' task.pk %}">填寫期限</a>{% endif %}</span><span class="tag {{ summary.urgency }}">{{ summary.due_label }}</span></div>
+  </div>
+  <div class="actions">
+    {% if task.archived_at %}<form method="post" action="{% url 'restore_task' task.pk %}">{% csrf_token %}<button type="submit">恢復課業</button></form>{% else %}
+    <a class="button secondary" href="{% url 'edit_task' task.pk %}">編輯課業</a>
+    <a class="button secondary" href="{% url 'copy_task' task.pk %}">複製到之後幾週</a>
+    {% if not task.completed %}<form method="post" action="{% url 'pause_task' task.pk %}">{% csrf_token %}<button class="secondary" type="submit">{% if task.paused %}恢復課業{% else %}暫停課業{% endif %}</button></form>{% endif %}{% endif %}
+    <form method="post" action="{% url 'delete_task' task.pk %}" onsubmit="return confirm('{% if task.archived_at %}確定永久刪除？步驟與進度紀錄都會刪除，而且無法復原。{% else %}確定刪除這筆課業？已排入的讀書時段會移除；有進度紀錄時會改為封存。{% endif %}')">{% csrf_token %}<button class="danger" type="submit">{% if task.archived_at %}永久刪除{% else %}刪除課業{% endif %}</button></form>
+  </div>
+</div>
+{% if all_done %}<section class="notice section-head"><span>所有步驟都完成了。確認已經繳交或結束後，再將課業標記為完成。</span><form method="post" action="{% url 'complete_task' task.pk %}">{% csrf_token %}<button type="submit">標記課業完成</button></form></section>{% endif %}
+<div class="columns">
+  <section class="panel">
+    <div class="section-head">
+      <h2>完成步驟</h2>
+      <div class="actions"><a class="button secondary" href="{% url 'ai_step_draft' task.pk %}">用本地 AI 擬草案</a><a class="button" href="{% url 'add_step' task.pk %}">新增步驟</a></div>
+    </div>
+    {% if steps %}
+    <ol class="steps">{% for step in steps %}
+      <li class="{% if step.status == 'done' %}is-done{% endif %}">
+        <span class="step-num">{{ step.order }}</span>
+        <div>
+          <div class="step-top"><h3>{{ step.title }}{% if not step.splittable %} <span class="tag">不可拆分</span>{% endif %}</h3><span class="small"><span class="muted">{% if step.status == 'done' %}{% if step.logged %}共讀 {{ step.logged|duration }}{% else %}預估 {{ step.minutes|duration }}{% endif %}{% elif step.logged %}已讀 {{ step.logged|duration }}，還需 {{ step.left|duration }}{% else %}{{ step.left|duration }}{% endif %}</span> <span class="tag {{ step.status }}">{{ step.get_status_display }}</span></span></div>
+          {% if step.detail %}<p>{{ step.detail|linebreaksbr }}</p>{% endif %}
+          <dl class="small">{% if step.result_check %}<dt>完成成果</dt><dd>{{ step.result_check|linebreaksbr }}</dd>{% endif %}<dt>前置步驟</dt><dd>{% for dependency in step.depends_on.all %}{{ dependency.title }}{% if not forloop.last %}、{% endif %}{% empty %}無，可直接開始{% endfor %}</dd></dl>
+          {% include "includes/sources.html" with sources=step.sources.all only %}
+          {% with quiz=step.quizzes.all.0 %}{% if quiz %}<p class="small" style="margin-bottom:12px"><a href="{% url 'step_quiz' task.pk step.pk %}">自我檢查題</a>：{% if quiz.answers is None %}尚未作答{% else %}答對 {{ quiz.score }}/{{ quiz.questions|length }} 題{% endif %}</p>{% endif %}{% endwith %}
+          {% if step.logged %}<details class="small"><summary>進度紀錄</summary><ul>{% for log in step.logs.all %}<li>{{ log.created_at|date:'n/j H:i' }}，{{ log.minutes|duration }}{% if log.note %}，{{ log.note }}{% endif %} <a href="{% url 'edit_log' log.pk %}">修改</a></li>{% endfor %}</ul></details>{% endif %}
+          <div class="actions">{% if steps|length > 1 %}<form method="post" action="{% url 'move_step' task.pk step.pk %}">{% csrf_token %}<button class="secondary compact" type="submit" name="direction" value="up" aria-label="上移 {{ step.title }}"{% if forloop.first %} disabled{% endif %}>↑</button> <button class="secondary compact" type="submit" name="direction" value="down" aria-label="下移 {{ step.title }}"{% if forloop.last %} disabled{% endif %}>↓</button></form>{% endif %}<form method="post" action="{% url 'toggle_step' task.pk step.pk %}">{% csrf_token %}<button class="{% if step.status == 'done' %}secondary {% endif %}compact" type="submit">{% if step.status == 'done' %}重新開啟{% else %}標記完成{% endif %}</button></form>{% if step.status != 'done' %}<form method="post" action="{% url 'start_step_timer' task.pk step.pk %}">{% csrf_token %}<button class="secondary compact" type="submit">開始計時</button></form><a class="button secondary compact" href="{% url 'log_step' task.pk step.pk %}">登記進度</a><form method="post" action="{% url 'pause_step' task.pk step.pk %}">{% csrf_token %}<button class="secondary compact" type="submit">{% if step.status == 'paused' %}恢復{% else %}暫停{% endif %}</button></form>{% endif %}<a class="button secondary compact" href="{% url 'step_sources' task.pk step.pk %}">找學習資料</a><a class="button secondary compact" href="{% url 'step_helper' task.pk step.pk %}">學習助理</a><a class="button secondary compact" href="{% url 'step_quiz' task.pk step.pk %}">自我檢查題</a><a class="button secondary compact" href="{% url 'edit_step' task.pk step.pk %}">編輯步驟</a><form method="post" action="{% url 'delete_step' task.pk step.pk %}" onsubmit="return confirm('確定刪除步驟？已排入週曆的時段也會移除。{% if step.logged %}這一步有進度紀錄，會改為封存。{% endif %}')">{% csrf_token %}<button class="danger compact" type="submit">刪除步驟</button></form></div>
+        </div>
+      </li>{% endfor %}</ol>
+    {% else %}<div class="empty"><p>還沒有步驟。拆成 30 至 90 分鐘能做完的小步驟，比較容易排進空檔。</p></div>{% endif %}
+    {% if archived_steps %}<details style="margin-top:16px"><summary>已封存的步驟（{{ archived_steps|length }}）</summary><ul class="rows">{% for step in archived_steps %}<li><span>{{ step.title }}<br><span class="small muted">共讀 {{ step.logged|duration }}</span></span><form method="post" action="{% url 'restore_step' task.pk step.pk %}">{% csrf_token %}<button type="submit" class="secondary compact">恢復</button></form></li>{% endfor %}</ul></details>{% endif %}
+  </section>
+  <aside class="stack">
+    <section>
+      <h2>進度</h2>
+      {% if summary.total %}<p style="margin:6px 0">完成 {{ summary.done }}/{{ summary.total }} 步{% if summary.remaining %}，還需 {{ summary.remaining|duration }}{% endif %}</p><div class="progress" role="img" aria-label="完成 {{ summary.percent }}%"><span style="width:{{ summary.percent }}%"></span></div>{% if row.plan and summary.total %}<p style="margin-top:10px"><span class="tag{% if row.plan.stale %} late{% elif row.plan.short %} soon{% else %} done{% endif %}">{{ row.plan.label }}</span>{% if row.plan.short %} <span class="small">還缺 {{ row.plan.short|duration }}</span>{% endif %}{% if row.plan.stale or row.plan.short %}<br><a class="small" href="{% url 'schedule_preview' %}">預覽重新排程</a>{% endif %}</p>{% endif %}{% else %}<p class="muted">新增步驟後會顯示進度。</p>{% endif %}
+      <p class="small muted" style="margin-top:8px">重要程度：{{ task.get_importance_display }}</p>
+    </section>
+    {% if slots %}<section><h2>已排入的時段</h2><ul class="course-list">{% for slot in slots %}<li><span><a class="num" href="{% url 'schedule_current' %}?date={{ slot.start|date:'Y-m-d' }}">{{ slot.start|date:'n/j（D）H:i'|week }}–{{ slot.end|date:'H:i' }}</a><br><span class="small muted">{{ slot.step.title }}</span></span></li>{% endfor %}</ul></section>{% endif %}
+    <section><h2>老師的要求</h2><p style="margin-top:6px">{{ task.instructions|linebreaksbr|default:'尚未填寫' }}</p>{% for notice in notices %}<div class="actions" style="margin-top:10px"><a class="button secondary compact" href="{% url 'task_import_image' notice.pk %}" target="_blank" rel="noopener">查看公告圖片</a><form method="post" action="{% url 'delete_task_import' notice.pk %}" onsubmit="return confirm('確定刪除這張公告圖片？課業內容會保留。')">{% csrf_token %}<button type="submit" class="danger compact">刪除圖片</button></form></div>{% endfor %}</section>
+    {% if other_tasks %}<details><summary>切換到其他課業</summary><ul class="course-list">{% for other in other_tasks %}<li><a href="{% url 'task_detail' other.pk %}">{{ other.title }}</a><span class="small muted">{{ other.course.name }}</span></li>{% endfor %}</ul></details>{% endif %}
+  </aside>
+</div>
+{% endblock %}

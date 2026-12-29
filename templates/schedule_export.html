@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block title %}匯出行事曆{% endblock %}
+{% block content %}
+<div class="narrow">
+<a class="back-link" href="{% url 'schedule_current' %}">← 返回讀書週曆</a>
+<div class="page-head"><div><h1>匯出行事曆</h1><p class="muted">下載 .ics 檔，再匯入 Google 日曆、Outlook 或手機行事曆。</p></div></div>
+<form class="panel" method="post">{% csrf_token %}{% include 'includes/fields.html' %}
+<p class="small muted" style="margin-bottom:16px">檔案是下載當時的內容，不會自動更新。重新排程後需要再匯出一次，並自行刪除行事曆中的舊時段；建議先建立一個專用的行事曆再匯入。</p>
+<button type="submit">下載 .ics 檔</button></form>
+</div>
+{% endblock %}

@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block title %}忘記密碼{% endblock %}
+{% block content %}
+<div class="auth">
+  {% include 'includes/auth_intro.html' %}
+  <section class="panel">
+    <h2 style="margin-bottom:6px">忘記密碼</h2>
+    <p class="muted" style="margin-bottom:18px">輸入備用碼即可設定新密碼。沒有備用碼時，請聯絡網站管理者。</p>
+    <form method="post">{% csrf_token %}{% include 'includes/fields.html' %}<div class="actions"><button type="submit">設定新密碼</button><a href="{% url 'login' %}">返回登入</a></div></form>
+  </section>
+</div>
+{% endblock %}

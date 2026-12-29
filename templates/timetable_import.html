@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+{% block title %}匯入課表{% endblock %}
+{% block content %}
+<div class="narrow">
+<a class="back-link" href="{% url 'time_settings' %}">← 返回我的時間</a>
+<div class="page-head"><div><h1>匯入課表</h1><p class="muted">從 Word 課表或課表截圖讀出上課時間，由你確認後建立課程和每週固定行程。</p></div></div>
+<form class="panel" method="post" enctype="multipart/form-data">{% csrf_token %}{% include 'includes/fields.html' %}<div class="actions"><button type="submit">上傳並讀取</button><a class="button secondary" href="{% url 'add_recurring' %}">改為手動新增</a></div></form>
+</div>
+<script>
+const form = document.querySelector('form.panel');
+form.addEventListener('submit', () => {
+  const button = form.querySelector('button[type=submit]');
+  button.disabled = true;
+  button.textContent = '讀取中，圖片約需十幾秒…';
+});
+// Coming back with the browser's back button shows the page as it was left.
+window.addEventListener('pageshow', event => { if (event.persisted) window.location.reload(); });
+</script>
+{% endblock %}

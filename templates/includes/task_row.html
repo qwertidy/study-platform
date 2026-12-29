@@ -1,0 +1,13 @@
+{% load planner_ui %}<li class="task">
+  <div>
+    <h3><a href="{% url 'task_detail' row.task.pk %}">{{ row.task.title }}</a></h3>
+    <p class="meta small muted"><span class="course"><span class="dot" style="--c:{{ row.task.course.color }}"></span>{{ row.task.course.name }}</span><span>{{ row.task.get_kind_display }}</span><span class="num">{% if row.task.deadline %}{{ row.task.deadline|date:'n/j（D）H:i'|week }} 截止{% else %}尚未填寫期限{% endif %}</span></p>
+  </div>
+  <div class="bar-cell small">
+    {% if row.total %}<div class="progress" role="img" aria-label="完成 {{ row.percent }}%"><span style="width:{{ row.percent }}%"></span></div>
+    <span class="muted num">{{ row.done }}/{{ row.total }} 步{% if row.remaining %}，剩 {{ row.remaining|duration }}{% endif %}</span>
+    {% if row.plan %}<br><span class="tag{% if row.plan.stale %} late{% elif row.plan.short %} soon{% else %} done{% endif %}">{{ row.plan.label }}</span>{% if row.plan.short and not row.plan.stale %} <span class="muted">還缺 {{ row.plan.short|duration }}</span>{% endif %}{% endif %}
+    {% elif not row.task.completed %}<a href="{% url 'task_detail' row.task.pk %}">拆成步驟</a>{% endif %}
+  </div>
+  <div class="due"><span class="tag {{ row.urgency }}">{{ row.due_label }}</span></div>
+</li>

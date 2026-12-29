@@ -1,0 +1,3 @@
+# Read by Linux inside the images, so never with Windows line endings.
+*.sh text eol=lf
+*.cmd text eol=crlf

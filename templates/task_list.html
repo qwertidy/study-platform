@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+{% block title %}課業清單{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'dashboard' %}">← 返回我的課業</a>
+<div class="page-head"><div><h1>課業清單</h1><p class="muted">{% if filtered %}符合條件的有 {{ page.paginator.count }} 項{% else %}{{ page.paginator.count }} 項未完成{% endif %}</p></div><a class="button" href="{% url 'add_task' %}">新增課業</a></div>
+<form class="panel filters" method="get">
+  <div class="field"><label for="q">名稱</label><input id="q" name="q" type="search" value="{{ chosen.q }}" maxlength="100"></div>
+  <div class="field"><label for="course">課程</label><select id="course" name="course"><option value="">全部課程</option>{% for course in courses %}<option value="{{ course.pk }}"{% if chosen.course == course.pk|stringformat:'d' %} selected{% endif %}>{{ course }}{% if course.archived_at %}（已封存）{% endif %}</option>{% endfor %}</select></div>
+  <div class="field"><label for="status">狀態</label><select id="status" name="status">{% for value, label in statuses %}<option value="{{ value }}"{% if chosen.status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="due">期限</label><select id="due" name="due">{% for value, label in dues %}<option value="{{ value }}"{% if chosen.due == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+  <div class="actions"><button type="submit">篩選</button>{% if filtered %}<a href="{% url 'task_list' %}">清除條件</a>{% endif %}</div>
+</form>
+<div style="margin-top:20px">
+{% if rows %}<ul class="task-list">{% for row in rows %}{% include 'includes/task_row.html' %}{% endfor %}</ul>
+{% elif filtered %}<div class="empty"><p>沒有符合條件的課業。可以放寬條件，或清除後重新查看。</p><a class="button secondary" href="{% url 'task_list' %}">清除條件</a></div>
+{% else %}<div class="empty"><p>目前沒有未完成的課業。</p><a class="button" href="{% url 'add_task' %}">新增課業</a></div>{% endif %}
+{% include 'includes/pages.html' %}
+</div>
+{% endblock %}

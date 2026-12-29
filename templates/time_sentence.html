@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+{% block title %}用一句話調整時間{% endblock %}
+{% block content %}
+<div class="narrow" style="max-width:800px">
+<a class="back-link" href="{% url 'time_settings' %}">← 返回我的時間</a>
+<div class="page-head"><div><h1>用一句話調整時間</h1><p class="muted">寫出哪一天、幾點到幾點、要做什麼。可以一次寫好幾件事，確認後才會儲存。</p></div></div>
+{% include 'includes/time_sentence_form.html' %}
+{% if found %}
+{% if found.by == 'rules' %}<p class="notice">本地 AI 沒有回應，這次改用固定規則整理，請仔細核對類型和名稱。</p>{% endif %}
+{% if found.missed %}<p class="notice">這些時間可能沒有整理到：{% for part in found.missed %}「{{ part }}」{% endfor %}。需要的話，確認後再輸入一次。</p>{% endif %}
+<form method="post" class="stack" style="margin-top:20px" id="changes">{% csrf_token %}{{ rows.management_form }}{{ rows.non_form_errors }}
+  {% for row, notes in pairs %}<fieldset class="panel" data-change><legend class="skip">第 {{ forloop.counter }} 項</legend>
+    <div class="section-head"><h2>第 {{ forloop.counter }} 項</h2><label class="check remove">{{ row.DELETE }} 不加入</label></div>
+    {% if notes %}<p class="notice"><span class="tag">待確認</span> {{ notes|join:'；' }}。</p>{% endif %}
+    {{ row.non_field_errors }}
+    <div class="form-row">{% for field in row.visible_fields %}{% if field.name != 'DELETE' %}<div class="field" data-field="{{ field.name }}"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endif %}{% endfor %}</div>
+  </fieldset>{% endfor %}
+  <div class="actions"><button type="submit" name="preview" value="1">加入並預覽重排</button><button type="submit" class="secondary">只加入</button><button type="submit" name="discard" value="1" class="secondary" formnovalidate>全部捨棄</button></div>
+</form>
+{{ uses|json_script:'uses' }}
+<script>
+// Show only the fields that the chosen kind needs.
+const uses = JSON.parse(document.getElementById('uses').textContent);
+for (const row of document.querySelectorAll('[data-change]')) {
+  const kind = row.querySelector('[name$="-kind"]'), gone = row.querySelector('[name$="-DELETE"]');
+  const show = () => {
+    for (const field of row.querySelectorAll('[data-field]')) field.hidden = field.dataset.field !== 'kind' && !uses[kind.value].includes(field.dataset.field);
+    row.classList.toggle('is-removed', gone.checked);
+  };
+  kind.addEventListener('change', show);
+  gone.addEventListener('change', show);
+  show();
+}
+</script>
+{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,51 @@
+# Database only, for daily use:  docker compose up -d --wait db
+# Website and text recognition too: docker compose --profile full up -d --build
+name: study-platform
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_DB: study
+      POSTGRES_USER: study
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-study}
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["db-data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U study -d study -h 127.0.0.1"]
+      interval: 2s
+      retries: 30
+  web:
+    profiles: ["full"]
+    build: {context: ., dockerfile: docker/web.Dockerfile}
+    environment:
+      DATABASE_URL: postgresql://study:${POSTGRES_PASSWORD:-study}@db:5432/study
+      SECRET_KEY: ${SECRET_KEY:-}  # empty: made on the first start and kept in the volume "private"
+      SECRET_KEY_FILE: /app/private/secret_key
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-}
+      DEBUG: "0"
+      AI_SERVICE_URL: http://ai:8002
+      # Ollama stays on this computer, where it can use the graphics card.
+      OLLAMA_URL: http://host.docker.internal:11434
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    ports: ["127.0.0.1:8001:8001"]
+    volumes: ["./media:/app/media", "private:/app/private"]  # the same uploads as without Docker
+    depends_on:
+      db: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8001/health/', timeout=3)"]
+      interval: 10s
+      start_period: 60s
+  ai:
+    profiles: ["full"]
+    build: {context: ., dockerfile: docker/ai.Dockerfile}
+    environment:
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-}
+    volumes: ["ai-models:/home/app/.paddlex"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8002/health', timeout=3)"]
+      interval: 10s
+      start_period: 300s  # the first start downloads the models
+volumes:
+  private:
+  ai-models:
+  db-data:

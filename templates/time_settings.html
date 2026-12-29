@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{% load planner_ui %}
+{% block title %}我的時間{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>我的時間</h1><p class="muted">排程只會使用可讀書的時段，並避開打工、考試等忙碌行程。</p></div><a class="button secondary" href="{% url 'schedule_preview' %}">預覽讀書安排</a></div>
+{% include 'includes/time_sentence_form.html' with form=sentence_form %}
+<section class="panel">
+  <div class="section-head"><div><h2>每週可讀書時間</h2>{% if week_minutes %}<p class="small muted">每週共 {{ week_minutes|duration }}</p>{% endif %}</div><a class="button" href="{% url 'add_availability' %}">新增可用時間</a></div>
+  {% if rules %}
+  <div aria-hidden="true">
+    {% for day in week %}<div class="week-row"><span>{{ day.label }}</span><div class="track">{% for bar in day.rules %}<a tabindex="-1" href="{% url 'edit_availability' bar.rule.pk %}" title="{{ bar.rule.start|time:'H:i' }}–{{ bar.rule.end|time:'H:i' }}" style="left:{{ bar.left|stringformat:'.2f' }}%;width:{{ bar.width|stringformat:'.2f' }}%"></a>{% endfor %}</div><span class="total small muted">{% if day.minutes %}{{ day.minutes|duration }}{% else %}未設定{% endif %}</span></div>{% endfor %}
+    <div class="week-row"><span></span><div class="axis"><span>6 時</span><span>9</span><span>12</span><span>15</span><span>18</span><span>21</span><span>24</span></div><span class="total"></span></div>
+  </div>
+  <ul class="rows" style="margin-top:12px">{% for rule in rules %}<li><span class="num">{{ rule.get_weekday_display }} {{ rule.start|time:'H:i' }}–{{ rule.end|time:'H:i' }}</span><div class="actions"><a class="button secondary compact" href="{% url 'edit_availability' rule.pk %}">編輯</a><form method="post" action="{% url 'delete_availability' rule.pk %}" onsubmit="return confirm('確定刪除？')">{% csrf_token %}<button class="danger compact" type="submit">刪除</button></form></div></li>{% endfor %}</ul>
+  {% else %}<div class="empty"><p>還沒有可讀書時間。先加入一個固定的時段，系統才有空檔可以安排。</p></div>{% endif %}
+  {% for period in periods %}<div style="margin-top:20px"><h3>{{ period.start|date:'Y/n/j' }}–{{ period.until|date:'Y/n/j' }} 專用{% if period.current %} <span class="tag done">使用中</span>{% endif %}</h3><p class="small muted">這段期間只使用以下時段，平常的時段會暫停。</p>
+  <ul class="rows">{% for rule in period.rules %}<li><span class="num">{{ rule.get_weekday_display }} {{ rule.start|time:'H:i' }}–{{ rule.end|time:'H:i' }}</span><div class="actions"><a class="button secondary compact" href="{% url 'edit_availability' rule.pk %}">編輯</a><form method="post" action="{% url 'delete_availability' rule.pk %}" onsubmit="return confirm('確定刪除？')">{% csrf_token %}<button class="danger compact" type="submit">刪除</button></form></div></li>{% endfor %}</ul></div>{% endfor %}
+</section>
+<section class="panel">
+  <div class="section-head"><div><h2>單次增加的讀書時間</h2><p class="small muted">例如考前的週六下午，只影響當天。</p></div><a class="button" href="{% url 'add_extra_time' %}">增加一次</a></div>
+  {% if extras %}<ul class="rows">{% for extra in extras %}<li><span class="num">{{ extra.start|date:'Y/n/j（D）H:i'|week }}–{{ extra.end|date:'H:i' }}</span><form method="post" action="{% url 'delete_extra_time' extra.pk %}">{% csrf_token %}<button class="danger compact" type="submit">刪除</button></form></li>{% endfor %}</ul>{% endif %}
+</section>
+<section class="panel">
+  <div class="section-head"><h2>每週固定行程</h2><div class="actions"><a class="button secondary" href="{% url 'import_timetable' %}">匯入課表</a><a class="button" href="{% url 'add_recurring' %}">新增固定行程</a></div></div>
+  {% if recurring %}<ul class="rows">{% for rule in recurring %}<li><div><strong>{{ rule.title }}</strong><p class="small muted num">每{{ rule.get_weekday_display|week }} {{ rule.start|time:'H:i' }}–{{ rule.end|time:'H:i' }}，{{ rule.start_date|date:'Y/n/j' }} 起{% if rule.until %}，到 {{ rule.until|date:'Y/n/j' }}{% endif %}</p>{% for item in rule.exceptions.all %}<form class="small actions" method="post" action="{% url 'delete_recurring_exception' item.pk %}" style="margin-top:4px">{% csrf_token %}<span class="num">{{ item.date|date:'n/j（D）'|week }} {% if item.start %}改為 {{ item.start|time:'H:i' }}–{{ item.end|time:'H:i' }}{% else %}取消{% endif %}</span><button type="submit" class="secondary compact" aria-label="移除 {{ item.date|date:'n/j' }} 的調整">移除</button></form>{% endfor %}</div><div class="actions"><a class="button secondary compact" href="{% url 'add_recurring_exception' rule.pk %}">調整一次</a><a class="button secondary compact" href="{% url 'edit_recurring' rule.pk %}">編輯</a><form method="post" action="{% url 'delete_recurring' rule.pk %}" onsubmit="return confirm('確定刪除這個每週行程？')">{% csrf_token %}<button class="danger compact" type="submit">刪除</button></form></div></li>{% endfor %}</ul>{% else %}<div class="empty"><p>每週都會重複的上課、打工或社團，加在這裡就不必逐次輸入。</p></div>{% endif %}
+</section>
+<section class="panel">
+  <div class="section-head"><h2>單次忙碌行程</h2><a class="button" href="{% url 'add_busy' %}">新增忙碌行程</a></div>
+  {% if blocks %}<ul class="rows">{% for block in blocks %}{% include 'includes/busy_row.html' %}{% endfor %}</ul>{% else %}<div class="empty"><p>接下來沒有忙碌行程。</p></div>{% endif %}
+  {% if past_blocks %}<details style="margin-top:12px"><summary>過去的行程（{{ past_blocks|length }}）</summary><ul class="rows">{% for block in past_blocks %}{% include 'includes/busy_row.html' %}{% endfor %}</ul></details>{% endif %}
+</section>
+<section class="panel">
+  <h2 style="margin-bottom:14px">排程偏好</h2>
+  <form method="post" action="{% url 'planner_preference' %}">{% csrf_token %}<div class="form-row">{% include 'includes/fields.html' with form=preference_form %}</div><button type="submit" class="secondary">儲存偏好</button></form>
+</section>
+{% endblock %}

@@ -1,0 +1,48 @@
+{% load static planner_ui %}<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}課業規劃{% endblock %}｜課業任務與讀書排程</title>
+{% block head %}{% endblock %}
+<link rel="stylesheet" href="{% static 'planner/app.css' %}">
+</head>
+<body>
+<a class="skip" href="#content">跳到主要內容</a>
+<header class="site-header"><div class="bar">
+  <a class="brand" href="{% url 'dashboard' %}">課業任務與讀書排程</a>
+  {% if user.is_authenticated %}
+  {% with page=request.resolver_match.url_name %}
+  <nav class="site-nav" aria-label="主選單">
+    <a href="{% url 'dashboard' %}"{% if 'task' in page or 'step' in page or 'course' in page or page == 'timer' or page == 'dashboard' %} aria-current="page"{% endif %}>我的課業</a>
+    <a href="{% url 'schedule_current' %}"{% if 'schedule' in page %} aria-current="page"{% endif %}>讀書週曆</a>
+    <a href="{% url 'time_settings' %}"{% if page != 'timer' and 'time' in page or 'busy' in page or 'recurring' in page or 'availability' in page %} aria-current="page"{% endif %}>我的時間</a>
+    {% if user.is_staff %}<a href="{% url 'ai_quality' %}"{% if page == 'ai_quality' %} aria-current="page"{% endif %}>AI 品質</a>{% endif %}
+  </nav>
+  {% endwith %}
+  {% current_timer as timing %}
+  <div class="account">{% if timing %}<a class="timer-chip" href="{% url 'timer' %}">{% if timing.running_since %}計時中{% else %}已暫停{% endif %} <span data-seconds="{{ timing.elapsed }}" data-running="{{ timing.running_since|yesno:'1,' }}"></span></a>{% endif %}<a class="name small" href="{% url 'account' %}" title="我的帳號">{{ user.username }}</a><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit" class="compact">登出</button></form></div>
+  {% endif %}
+</div></header>
+<main id="content">
+{% for message in messages %}<p class="message {{ message.tags }}" role="status">{{ message }}</p>{% endfor %}
+{% block content %}{% endblock %}
+</main>
+{% if timing %}<script>
+(() => {
+  const opened = Date.now();
+  const show = () => {
+    for (const clock of document.querySelectorAll('[data-seconds]')) {
+      const total = Number(clock.dataset.seconds) + (clock.dataset.running ? Math.floor((Date.now() - opened) / 1000) : 0);
+      const parts = [Math.floor(total / 60) % 60, total % 60].map(n => String(n).padStart(2, '0'));
+      clock.textContent = [Math.floor(total / 3600), ...parts].join(':');
+    }
+  };
+  show();
+  setInterval(show, 1000);
+  window.addEventListener('pageshow', event => { if (event.persisted) window.location.reload(); });
+})();
+</script>{% endif %}
+{% if user.is_authenticated %}<script src="{% static 'planner/reminders.js' %}" data-user="{{ user.pk }}" data-url="{% url 'reminders' %}"></script>{% endif %}
+</body>
+</html>

@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% block title %}問講義{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'course_detail' course.pk %}">← 返回{{ course.name }}</a>
+<div class="page-head"><div><h1>問講義</h1><p class="muted">只根據「{{ course.name }}」的 {{ ready|length }} 份講義回答，並附上頁碼。每個問題分開回答。</p></div></div>
+{% if not ready %}<div class="empty"><p>這門課還沒有可以查詢的講義。</p><a class="button" href="{% url 'add_document' course.pk %}">上傳講義</a></div>
+{% else %}
+<form id="ask" class="panel search" method="post">{% csrf_token %}<div class="field"><label for="q">問題</label><input id="q" name="q" value="{{ question }}" maxlength="200" placeholder="例如：中序走訪的順序是什麼" required></div><button type="submit">送出問題</button></form>
+<p id="ask-state" class="muted small" role="status" style="margin-top:10px"></p>
+{% if error %}<p class="message error">{{ error }}</p>{% endif %}
+{% if answer %}<section class="panel" style="margin-top:20px"><h2>回答</h2><p class="muted small">由本地 AI 根據講義整理，可能有誤，請對照原頁確認。</p><ul class="rows">{% for sentence in answer %}<li><span style="flex:1 1 16em">{{ sentence.text }}<br><a class="small" href="{% url 'document_file' sentence.chunk.document_id %}#page={{ sentence.chunk.page }}" target="_blank" rel="noopener">{{ sentence.chunk.document.title }}，第 {{ sentence.chunk.page }} 頁</a></span></li>{% endfor %}</ul></section>
+{% elif answer is not None %}<div class="notice" style="margin-top:20px"><p>講義裡找不到可靠的答案。{% if results %}可以換個說法再問，或查看下方較接近的頁面。{% else %}可以換個說法再問，或上傳其他講義。{% endif %}</p></div>{% endif %}
+{% if results %}<section class="panel" style="margin-top:20px"><h2>相關頁面</h2><ul class="sources">{% for chunk in results %}<li><div class="section-head"><strong>{{ chunk.document.title }}，第 {{ chunk.page }} 頁</strong><a class="button secondary compact" href="{% url 'document_file' chunk.document_id %}#page={{ chunk.page }}" target="_blank" rel="noopener">開啟這一頁</a></div><p class="small">{{ chunk.text|linebreaksbr }}</p></li>{% endfor %}</ul></section>{% endif %}
+<script>
+document.getElementById('ask').addEventListener('submit', event => {
+  document.getElementById('ask-state').textContent = '正在查詢講義並整理答案，通常要幾秒…';
+  setTimeout(() => event.target.querySelector('button').disabled = true);
+});
+</script>
+{% endif %}
+{% endblock %}

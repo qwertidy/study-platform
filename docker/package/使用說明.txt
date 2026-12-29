@@ -1,0 +1,32 @@
+課業任務與讀書排程：整套系統的 Docker 映像檔
+
+內容
+  網站（Django）、資料庫（PostgreSQL 17）、圖片辨識（FastAPI、PaddleOCR）、
+  本地 AI（Ollama、Gemma 4 E2B）都在同一個映像檔裡。
+  使用的電腦不需要安裝 Python、Ollama 或資料庫，也不需要連上網路。
+  只有「找學習資料」、學習助理和自我檢查題會查詢外部網站，這三項需要網路。
+
+需要準備
+  Windows 10 或 11、Docker Desktop
+  可用空間約 20 GB；Docker 至少可用 8 GB 記憶體
+  NVIDIA 顯示卡可以加快 AI。沒有也能使用，只是比較慢。
+
+方法一：直接使用映像檔
+  1. 開啟 Docker Desktop，在這個資料夾開啟終端機，載入映像檔（需要幾分鐘，不必解壓縮）：
+       docker load -i study-platform-all.tar
+  2. 執行：
+       docker run -d --name study-platform-all -p 8001:8001 study-platform-all
+     或在 Docker Desktop 的 Images 找到 study-platform-all，按 Run，
+     展開 Optional settings，在 Host port 填 8001 再執行。沒填就無法開啟網頁。
+  3. 等約半分鐘，用瀏覽器開啟 http://localhost:8001/ ，先建立帳號再使用。
+  有 NVIDIA 顯示卡時，可在 docker run 後面加上 --gpus all，AI 會比較快。
+  停止後再啟動同一個容器，帳號與課業都還在；刪除容器就會重新開始。
+  想在刪除容器後仍保留資料，加上 -v study-platform-all-data:/data 。
+
+方法二：雙擊「啟動.cmd」
+  它會自動載入映像檔、啟動系統並開啟網頁，有 NVIDIA 顯示卡時會自動使用。
+  用完雙擊「停止.cmd」。資料存放在 study-platform-all-data，會保留到下次啟動。
+
+注意
+  映像檔裡沒有任何帳號、課業、公告或密碼。
+  請在執行 Docker 的那台電腦上開啟網站，其他電腦的瀏覽器連不進來。

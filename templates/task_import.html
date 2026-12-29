@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% block title %}匯入公告{% endblock %}
+{% block content %}
+<div class="narrow">
+<a class="back-link" href="{% url 'dashboard' %}">← 返回我的課業</a>
+<div class="page-head"><div><h1>匯入公告</h1><p class="muted">從圖片或文字讀出課程、名稱、要求和期限，由你確認後才建立課業。</p></div></div>
+<form class="panel" method="post" enctype="multipart/form-data">{% csrf_token %}
+  {% include 'includes/fields.html' %}
+  <img id="picked" class="notice-image" alt="選擇的公告圖片" style="margin-bottom:20px" hidden>
+  <div class="actions"><button type="submit">上傳並辨識</button><a class="button secondary" href="{% url 'add_task' %}">改為手動輸入</a></div>
+</form>
+<form class="panel" method="post" action="{% url 'import_text' %}">{% csrf_token %}
+  {% include 'includes/fields.html' with form=text_form %}
+  <button type="submit">整理文字</button>
+</form>
+{% if waiting %}<section class="panel"><h2>還沒確認的公告</h2><ul class="rows">{% for notice in waiting %}<li><span class="num">{{ notice.created_at|date:'n/j H:i' }} {% if notice.image %}上傳{% else %}{{ notice.text|truncatechars:20 }}{% endif %} <span class="tag{% if notice.status == 'failed' %} late{% endif %}">{{ notice.get_status_display }}</span></span><span class="actions"><a class="button secondary compact" href="{% url 'confirm_task_import' notice.pk %}">繼續</a><form method="post" action="{% url 'delete_task_import' notice.pk %}" onsubmit="return confirm('確定刪除這則公告和辨識結果？')">{% csrf_token %}<button type="submit" class="danger compact">刪除</button></form></span></li>{% endfor %}</ul></section>{% endif %}
+</div>
+<script>
+const input = document.getElementById('id_image');
+input.addEventListener('change', () => {
+  const image = document.getElementById('picked');
+  const files = [...input.files];
+  const file = files.length === 1 ? files[0] : null;
+  input.setCustomValidity(files.length > 5 ? '一次最多 5 張' : files.some(item => item.size > 10 * 1024 * 1024) ? '有圖片超過 10 MB，請縮小後再上傳' : '');
+  input.reportValidity();
+  if (image.src) URL.revokeObjectURL(image.src);
+  image.hidden = !file;
+  if (file) image.src = URL.createObjectURL(file);
+});
+</script>
+{% endblock %}

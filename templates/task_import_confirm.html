@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{% load planner_ui %}
+{% block title %}確認公告內容{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'import_task' %}">← 返回匯入公告</a>
+<div class="page-head"><div><h1>確認公告內容</h1><p class="muted">請對照{% if notice.image %}原圖{% else %}原文{% endif %}修正，儲存後才會建立課業。</p></div></div>
+{% if notice.status == 'failed' %}<div class="notice"><p>{{ notice.error }}</p><form method="post" action="{% url 'recognise_task_import' notice.pk %}" style="margin-top:10px">{% csrf_token %}<button type="submit" class="secondary compact">重新辨識</button></form></div>{% endif %}
+{% if several %}<div class="notice section-head"><span>這則公告似乎有 {{ several }} 筆不同的課業。</span><a class="button" href="{% url 'split_task_import' notice.pk %}">拆成多筆課業</a></div>{% endif %}
+<div class="compare">
+  <section>{% if notice.image %}<a href="{% url 'task_import_image' notice.pk %}" target="_blank" rel="noopener"><img class="notice-image" src="{% url 'task_import_image' notice.pk %}" alt="上傳的公告，點選可放大"></a>{% else %}<div class="panel"><h2>原文</h2><p>{{ notice.text|linebreaksbr }}</p></div>{% endif %}</section>
+  <div>
+    <form class="panel" method="post">{% csrf_token %}
+      {% if checks.course or checks.kind or checks.title %}<p class="notice"><span class="tag late">待確認</span> 公告中找不到：{% if checks.course %}課程　{% endif %}{% if checks.kind %}類型　{% endif %}{% if checks.title %}名稱{% endif %}</p>{% endif %}
+      {% if fields.date_basis %}<p class="notice">{{ fields.date_basis }}。</p>{% endif %}
+      {% if deadline_check %}<div class="notice"><p><span class="tag late">待確認</span> 期限沒有完整填入：{% if fields.date_reason %}{{ fields.date_reason }}{% if fields.date_text %}（公告寫的是「{{ fields.date_text }}」）{% endif %}。{% else %}公告沒有寫明時間。{% endif %}請自行填寫。</p>
+        {% if fields.date_options %}<p style="margin-top:8px">找到的日期，點選可填入：</p><div class="actions">{% for option in fields.date_options %}<button type="button" class="secondary compact" data-date="{{ option.date }}" data-time="{{ option.time }}"{% if not option.date %} disabled{% endif %}>{{ option.text }}{% if option.note %}（{{ option.note }}）{% endif %}</button>{% endfor %}</div>{% endif %}</div>{% endif %}
+      {% if ask_posted %}<div class="field"><label for="id_posted">公告日期</label><div class="actions"><input type="date" id="id_posted" name="posted" value="{{ fields.posted|default:today }}" style="width:auto"><button type="submit" name="action" value="count" class="secondary" formnovalidate>依公告日期換算期限</button></div><p class="help">「下週五」這類寫法，會從這一天開始算。</p></div>{% endif %}
+      {% include 'includes/fields.html' %}
+      <button type="submit">確認並建立課業</button>
+    </form>
+    <form method="post" action="{% url 'delete_task_import' notice.pk %}" style="margin-top:16px" onsubmit="return confirm('確定刪除這則公告和辨識結果？')">{% csrf_token %}<button type="submit" class="danger">捨棄這則公告</button></form>
+  </div>
+</div>
+<script>
+const checked = document.getElementById('id_checked');
+const parts = [document.getElementById('id_deadline_0'), document.getElementById('id_deadline_1')];
+for (const button of document.querySelectorAll('[data-date]')) button.addEventListener('click', () => {
+  parts[0].value = button.dataset.date;
+  parts[1].value = button.dataset.time;
+  checked.checked = false;
+});
+// A changed deadline has to be checked again.
+for (const part of parts) part.addEventListener('change', () => { checked.checked = false; });
+</script>
+{% endblock %}

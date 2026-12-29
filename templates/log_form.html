@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% load planner_ui %}
+{% block title %}登記進度{% endblock %}
+{% block content %}
+<div class="narrow">
+<a class="back-link" href="{% url 'task_detail' step.task.pk %}">← 返回 {{ step.task.title }}</a>
+<div class="page-head"><div><h1>{% if log %}修改進度紀錄{% else %}登記進度{% endif %}</h1><p class="course muted"><span class="dot" style="--c:{{ step.task.course.color }}"></span>{{ step.task.course.name }}，{{ step.title }}</p></div></div>
+<form class="panel" method="post">{% csrf_token %}
+<p class="muted" style="margin-bottom:18px">{% if log %}紀錄於 {{ log.created_at|date:'n/j（D）H:i'|week }}。請一併確認步驟目前的剩餘時間。{% else %}{% if timer %}計時 {{ timer.minutes|duration }}，已自動填入，可依實際情況修改。{% if timer.minutes > 240 %}<strong>計時超過 4 小時，請確認是否忘記暫停。</strong>{% endif %}{% endif %}{% if sitting %}原訂 {{ sitting.start|date:'n/j（D）H:i'|week }}–{{ sitting.end|date:'H:i' }}。{% endif %}登記前，這個步驟還需 {{ step.left|duration }}。{% endif %}</p>
+{% include 'includes/fields.html' %}
+<div class="actions"><button type="submit">儲存進度</button><a class="button secondary" href="{% url 'dashboard' %}">取消</a></div></form>
+{% if log %}<form method="post" action="{% url 'delete_log' log.pk %}" onsubmit="return confirm('確定刪除這筆紀錄？對應的時段會變回未登記。')" style="margin-top:20px">{% csrf_token %}<button class="danger" type="submit">刪除紀錄</button></form>{% endif %}
+</div>
+<script>
+(() => {
+  const finished = document.getElementById('id_finished');
+  const remaining = document.getElementById('id_remaining');
+  const update = () => { remaining.closest('.field').hidden = finished.checked; };
+  finished.addEventListener('change', update);
+  update();
+})();
+</script>
+{% endblock %}

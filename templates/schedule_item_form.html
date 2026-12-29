@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% load planner_ui %}
+{% block title %}編輯讀書安排{% endblock %}
+{% block content %}
+<div class="narrow">
+<a class="back-link" href="{% url 'schedule_current' %}">← 返回讀書週曆</a>
+<div class="page-head"><div><h1>{{ item.step.title }}</h1><p class="course muted"><span class="dot" style="--c:{{ item.step.task.course.color }}"></span>{{ item.step.task.course.name }}，<a href="{% url 'task_detail' item.step.task.pk %}">{{ item.step.task.title }}</a></p></div></div>
+{% if can_log %}<div class="notice section-head"><span>讀完這段了嗎？登記後，系統會用剩餘時間重新安排。</span><a class="button" href="{% url 'log_schedule_item' item.pk %}">登記進度</a></div>{% endif %}
+<section class="panel"><div class="section-head"><h2>學習資料</h2><a class="button secondary compact" href="{% url 'step_sources' item.step.task_id item.step.pk %}">找學習資料</a></div>{% if sources %}{% include "includes/sources.html" %}{% else %}<p class="muted">這個步驟還沒有加入學習資料。</p>{% endif %}</section>
+<form class="panel" method="post">{% csrf_token %}<p class="muted" style="margin-bottom:18px">目前是 {{ start|date:'n/j（D）H:i'|week }}–{{ end|date:'H:i' }}。改期後長度不變。</p>{% include 'includes/fields.html' %}<div class="actions"><button type="submit">儲存安排</button><a class="button secondary" href="{% url 'schedule_current' %}">取消</a></div></form>
+<form method="post" action="{% url 'schedule_item_delete' item.pk %}" onsubmit="return confirm('確定移除這次安排？步驟仍會保留。')" style="margin-top:20px">{% csrf_token %}{% if single %}<input type="hidden" name="single" value="1">{% endif %}<button type="submit" class="danger">移除這次安排</button></form>
+{% if single %}<p style="margin-top:20px"><a href="{% url 'schedule_item_edit' item.pk %}">改為調整整段安排</a></p>{% elif slots|length > 1 and item.step.splittable %}<details style="margin-top:20px"><summary>只調整其中 30 分鐘</summary><div class="actions">{% for slot in slots %}<a class="button secondary compact" href="{% url 'schedule_item_edit' slot.pk %}?single=1">{{ slot.start|date:'H:i' }}–{{ slot.end|date:'H:i' }}</a>{% endfor %}</div></details>{% endif %}
+</div>
+{% endblock %}

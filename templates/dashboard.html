@@ -1,0 +1,63 @@
+{% extends 'base.html' %}
+{% load planner_ui %}
+{% block title %}我的課業{% endblock %}
+{% block content %}
+<section class="focus">
+{% if not setup_done %}
+  <h1>用五個步驟<mark>排出讀書計畫</mark></h1>
+  <p class="lead muted">依序完成後，系統會把各科的工作排進同一張週曆。</p>
+  <ol class="setup">{% for step in setup %}
+    <li class="{% if step.done %}is-done{% elif step is next_step %}is-next{% endif %}"><strong>{% if step.url %}<a href="{{ step.url }}">{{ step.label }}</a>{% else %}{{ step.label }}{% endif %}</strong><span class="small muted">{% if step.done %}已完成{% else %}{{ step.hint }}{% endif %}</span></li>
+  {% endfor %}</ol>
+{% elif focus.blocks %}
+  {% if focus.minutes %}<h1>今天還要讀 <mark>{{ focus.minutes|duration }}</mark></h1>{% else %}<h1>今天的安排<mark>都登記完了</mark></h1>{% endif %}
+  <p class="lead muted">依照你接受的讀書安排，由早到晚進行。</p>
+  {% for block in focus.blocks %}{% include 'includes/focus_block.html' %}{% endfor %}
+{% else %}
+  <h1>今天<mark>沒有讀書安排</mark></h1>
+  {% if focus.next %}<p class="lead muted">下一次是 {{ focus.next.start|date:'n/j（D）'|week }}：</p>{% include 'includes/focus_block.html' with block=focus.next %}
+  {% else %}<p class="lead muted">目前的安排都結束了。還有未完成的步驟時，可以重新排程。</p><a class="button" href="{% url 'schedule_preview' %}">重新排程</a>{% endif %}
+{% endif %}
+{% if setup_done %}
+<form class="today-form small" method="post" action="{% url 'today_time' %}">{% csrf_token %}<label for="id_minutes">{% if today_override %}今天已設為{% if today_override.available_minutes %}只讀 {{ today_override.available_minutes|duration }}{% else %}不讀{% endif %}，要再調整？{% else %}今天時間有變？{% endif %}</label>{{ today_form.minutes }}<button type="submit" class="secondary compact">預覽重排</button><a href="{% url 'time_sentence' %}">用一句話調整其他時間</a></form>
+{% endif %}
+</section>
+{% if focus.missed %}
+<section class="notice missed">
+  <div class="section-head"><div><h2>有 {{ focus.missed|length }} 段時間還沒登記</h2><p>讀過的先登記進度；沒讀的標記後，再重新排程。</p></div><div class="actions">{% if focus.missed|length > 1 %}<form method="post" action="{% url 'skip_missed' %}" onsubmit="return confirm('將這 {{ focus.missed|length }} 段時間都標記為沒讀？')">{% csrf_token %}<button type="submit" name="item" value="all" class="secondary">全部都沒讀</button></form>{% endif %}<a class="button" href="{% url 'schedule_preview' %}">重新排程</a></div></div>
+  <ul class="rows">{% for block in focus.missed|slice:":4" %}<li><span><strong class="num">{{ block.start|date:'n/j（D）H:i'|week }}–{{ block.end|date:'H:i' }}</strong>　{{ block.step.title }}</span><span class="actions"><a class="button secondary compact" href="{% url 'log_schedule_item' block.first_id %}">登記進度</a><form method="post" action="{% url 'skip_missed' %}">{% csrf_token %}<button type="submit" name="item" value="{{ block.first_id }}" class="secondary compact">這次沒讀</button></form></span></li>{% endfor %}</ul>
+  {% if focus.missed|length > 4 %}<p class="small">其餘可從<a href="{% url 'schedule_current' %}">讀書週曆</a>登記。</p>{% endif %}
+</section>
+{% endif %}
+
+{% if alerts %}
+<section class="notice missed">
+  <div class="section-head"><div><h2>期限快到了，還有工作沒安排好</h2></div><a class="button" href="{% url 'schedule_preview' %}">重新排程</a></div>
+  <ul class="rows">{% for row in alerts|slice:":5" %}<li><span><strong><a href="{% url 'task_detail' row.task.pk %}">{{ row.task.title }}</a></strong>　<span class="num">{{ row.task.deadline|date:'n/j（D）H:i'|week }} 截止</span><br><span class="small">{% if row.alert == 'late' %}期限已過。繳交後請標記完成，或修改期限。{% elif row.alert == 'steps' %}還沒拆成步驟，所以沒有排入週曆。{% elif row.alert == 'finish' %}步驟都完成了，繳交後請標記課業完成。{% else %}還有 {{ row.short|duration }}沒排入週曆。{% endif %}</span></span><span class="tag {{ row.urgency }}">{{ row.due_label }}</span></li>{% endfor %}</ul>
+  {% if alerts|length > 5 %}<p class="small">另有 {{ alerts|length|add:"-5" }} 項，請看下方清單。</p>{% endif %}
+</section>
+{% endif %}
+{% if stale %}<section class="notice section-head"><span>有 {{ stale }} 項課業變更過，目前的週曆已經不符合。</span><a class="button" href="{% url 'schedule_preview' %}">重新排程</a></section>{% endif %}
+{% if undated %}<section class="notice"><p>還沒確認期限，所以不會排入週曆：{% for task in undated %}<a href="{% url 'edit_task' task.pk %}">{{ task.title }}</a>{% if not forloop.last %}、{% endif %}{% endfor %}</p></section>{% endif %}
+<div class="columns">
+  <section>
+    <div class="section-head">
+      <div><h2>任務與期限</h2>{% if remaining %}<p class="small muted">{{ open_rows|length }} 項未完成，步驟預估還需 {{ remaining|duration }}</p>{% endif %}</div>
+      <div class="actions"><a class="button secondary" href="{% url 'schedule_preview' %}">預覽讀書安排</a><a class="button secondary" href="{% url 'import_task' %}">匯入公告</a><a class="button" href="{% url 'add_task' %}">新增課業</a></div>
+    </div>
+    {% if courses %}<form class="quick-add" method="post" action="{% url 'import_text' %}">{% csrf_token %}<input name="text" maxlength="200" required aria-label="用一句話新增課業" placeholder="例如：下週五晚上九點前交英文報告"><button type="submit" class="secondary">用一句話新增</button></form>{% endif %}
+    {% if open_rows %}<ul class="task-list">{% for row in open_rows %}{% include 'includes/task_row.html' %}{% endfor %}</ul>
+    {% else %}<div class="empty"><p>{% if done_rows %}所有課業都完成了。{% else %}還沒有課業。把老師公告的作業、報告或考試加進來。{% endif %}</p></div>{% endif %}
+    {% if tasks %}<p style="margin-top:14px"><a href="{% url 'task_list' %}">查看全部課業與篩選</a></p>{% endif %}
+    {% if done_rows %}<details style="margin-top:16px"><summary>已完成的課業（{{ done_rows|length }}）</summary><ul class="task-list">{% for row in done_rows %}{% include 'includes/task_row.html' %}{% endfor %}</ul></details>{% endif %}
+  </section>
+  <aside>
+    {% if capacity %}<section style="margin-bottom:32px"><div class="section-head"><h2>未來七天</h2><a class="small" href="{% url 'schedule_review' %}">讀書回顧</a></div>
+      <dl class="figures"><div><dt>可讀書時間</dt><dd>{{ capacity.free|duration }}</dd></div><div><dt>已排入</dt><dd>{{ capacity.planned|duration }}</dd></div><div><dt>所有課業還沒排入</dt><dd>{{ capacity.short|duration }}</dd></div></dl></section>{% endif %}
+    <p class="small" style="margin-bottom:24px"><a href="{% url 'account' %}#reminders">設定讀書與期限通知</a></p>
+    <div class="section-head"><h2>課程</h2><a class="button secondary compact" href="{% url 'add_course' %}">新增課程</a></div>
+    {% if courses %}<ul class="course-list">{% for course in courses %}<li><span class="course"><span class="dot" style="--c:{{ course.color }}"></span><a href="{% url 'course_detail' course.pk %}">{{ course.name }}</a></span><span class="small muted">{% if course.semester %}{{ course.semester }}，{% endif %}{% if course.open_count %}{{ course.open_count }} 項未完成{% else %}沒有待辦{% endif %}</span></li>{% endfor %}</ul>
+    {% else %}<p class="muted">先新增一門課，才能加入課業。</p>{% endif %}
+  </aside>
+</div>
+{% endblock %}

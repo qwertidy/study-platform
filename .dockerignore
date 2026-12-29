@@ -1,0 +1,11 @@
+# Only the program goes into the images: no settings, databases, uploads or personal files.
+*
+!manage.py
+!requirements.txt
+!config
+!planner
+!templates
+!ai_service
+!docker/start.sh
+**/__pycache__
+**/test_*.py

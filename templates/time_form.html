@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="narrow">
+  <a class="back-link" href="{% url 'time_settings' %}">← 返回我的時間</a>
+  <div class="page-head"><div><h1>{{ title }}</h1>{% if intro %}<p class="muted">{{ intro }}</p>{% endif %}</div></div>
+  <form class="panel" method="post">{% csrf_token %}{% include 'includes/fields.html' %}<div class="actions"><button type="submit">儲存</button><a class="button secondary" href="{% url 'time_settings' %}">取消</a></div></form>
+</div>
+{% endblock %}

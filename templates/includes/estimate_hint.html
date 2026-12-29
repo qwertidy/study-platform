@@ -1,0 +1,37 @@
+{% if hint %}
+<p class="notice">你過去完成的 {{ hint.count }} 個同類型步驟，實際時間約為預估的 {{ hint.ratio }} 倍。下方會顯示建議時間，由你決定是否套用。</p>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const ratio = {{ hint.ratio|stringformat:'.2f' }};
+  for (const input of document.querySelectorAll('input[name$="minutes"][type="number"]')) {
+    if (input.name.endsWith('remaining_minutes')) continue;
+    const raw = document.getElementById(input.id.replace(/minutes$/, 'raw_minutes'));
+    const row = document.createElement('p');
+    const text = document.createElement('span');
+    const button = document.createElement('button');
+    row.className = 'help actions';
+    button.type = 'button';
+    button.className = 'secondary compact';
+    button.textContent = '套用';
+    row.append(text, button);
+    input.after(row);
+    const update = () => {
+      const minutes = Number(input.value);
+      const suggested = Math.min(1440, Math.max(5, Math.floor(minutes * ratio / 5 + 0.5) * 5));
+      raw.value = '';
+      row.hidden = !(minutes > 0) || suggested === minutes;
+      button.hidden = false;
+      text.textContent = `依你的紀錄，建議 ${suggested} 分鐘`;
+      button.onclick = () => {
+        raw.value = minutes;
+        input.value = suggested;
+        button.hidden = true;
+        text.textContent = `已套用建議，原本預估 ${minutes} 分鐘`;
+      };
+    };
+    input.addEventListener('input', update);
+    update();
+  }
+});
+</script>
+{% endif %}

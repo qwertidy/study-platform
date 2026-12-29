@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% block title %}學習助理{% endblock %}
+{% block content %}
+<div class="narrow">
+<a class="back-link" href="{% if step %}{% url 'task_detail' step.task_id %}{% else %}{% url 'course_detail' course.pk %}{% endif %}">← 返回{% if step %}{{ step.task.title }}{% else %}{{ course.name }}{% endif %}</a>
+<div class="page-head"><div><h1>學習助理</h1><p class="muted">{% if step %}步驟「{{ step.title }}」{% else %}{{ course.name }}{% endif %}</p></div></div>
+{% include 'includes/learning_nav.html' with here='helper' %}
+<form class="panel" method="post" data-wait="正在查資料並整理回答，通常要幾秒…">{% csrf_token %}
+  <div class="field"><label for="q">想了解的概念</label><input id="q" name="q" value="{{ question }}" maxlength="200" placeholder="例如：快速排序為什麼最壞情況比較慢" required></div>
+  <div class="actions"><button type="submit">送出問題</button> <span class="small muted" role="status"></span></div>
+  <p class="small muted" style="margin-top:12px">由這台電腦上的 AI 回答。只有從問題取出的關鍵字會送到維基百科和 Stack Overflow。每個問題分開回答，不會記住前一題。</p>
+</form>
+{% if error %}<p class="message error" style="margin-top:20px">{{ error }}。</p>
+{% elif answer %}<section class="panel"><h2>回答</h2><p class="small muted">依查到的網頁整理，可能有誤，請開啟來源確認。查詢的關鍵字：{{ words }}</p>{% include 'includes/cited.html' with sentences=answer %}
+{% if step %}<h3 style="margin-top:18px">使用的網頁</h3><ul class="rows">{% for row in used %}<li><a href="{{ row.page.url }}" target="_blank" rel="noopener noreferrer">{{ row.page.title }}</a>{% if row.kept %}<span class="tag done">已加入</span>{% else %}<form method="post" action="{% url 'add_source' step.task_id step.pk %}">{% csrf_token %}<input type="hidden" name="token" value="{{ row.token }}"><button type="submit" class="secondary compact" aria-label="把 {{ row.page.title }} 加到步驟">加到步驟</button></form>{% endif %}</li>{% endfor %}</ul>{% endif %}
+<form method="post" data-wait="正在整理說明…" style="margin-top:16px">{% csrf_token %}<input type="hidden" name="q" value="{{ question }}"><input type="hidden" name="action" value="free"><button type="submit" class="secondary compact">不看網頁，請 AI 另外說明</button> <span class="small muted" role="status"></span></form></section>
+{% elif free %}<section class="panel"><h2>回答 <span class="tag late">未經查證</span></h2><p class="notice" style="margin:12px 0">{{ reason }}。以下是 AI 依自己的知識回答，沒有來源，可能有錯，請先查證再使用。</p>{% for text in free %}<p>{{ text }}</p>{% endfor %}<p class="small" style="margin-top:14px"><a href="https://www.google.com/search?q={{ question|urlencode }}" target="_blank" rel="noopener noreferrer">用 Google 查證</a></p></section>
+{% elif reason %}<p class="notice" style="margin-top:20px">這個問題目前無法回答。可以寫出明確的概念名稱再試一次。</p>{% endif %}
+</div>
+{% include 'includes/wait.html' %}
+{% endblock %}

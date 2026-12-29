@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% load planner_ui %}
+{% block title %}歷史版本{% endblock %}
+{% block content %}
+<div class="narrow">
+<a class="back-link" href="{% url 'schedule_current' %}">← 返回讀書週曆</a>
+<div class="page-head"><div><h1>歷史版本</h1><p class="muted">每次接受新安排，或手動改期、鎖定、移除時，都會保留先前的版本。</p></div></div>
+{% if page.object_list %}<section class="panel"><ul class="rows">{% for plan in page %}<li><span><strong class="num">{{ plan.created_at|date:'Y/n/j（D）H:i'|week }}</strong>{% if plan.active %} <span class="tag done">目前使用</span>{% endif %}<br><span class="small muted">{{ plan.get_source_display }}，{{ plan.slots }} 個 30 分鐘時段{% if plan.recorded %}，{{ plan.recorded }} 個已登記{% endif %}</span></span><a class="button secondary compact" href="{% url 'schedule_version' plan.pk %}">查看</a></li>{% endfor %}</ul></section>
+{% else %}<div class="empty"><p>還沒有接受過讀書安排。</p><a class="button" href="{% url 'schedule_preview' %}">預覽讀書安排</a></div>{% endif %}
+{% include 'includes/pages.html' %}
+</div>
+{% endblock %}

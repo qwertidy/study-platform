@@ -1,0 +1,5 @@
+{% load planner_ui %}{{ form.non_field_errors }}{% for field in form.hidden_fields %}{{ field }}{% endfor %}
+{% for field in form.visible_fields %}{% if field|is_group %}<fieldset><legend>{{ field.label }}</legend>{% if field.field.choices %}<div class="choices">{% for choice in field %}<label for="{{ choice.id_for_label }}">{{ choice.tag }} {{ choice.choice_label }}</label>{% empty %}<p class="muted">目前沒有其他步驟可選。</p>{% endfor %}</div>{% else %}<div class="pair">{{ field }}</div>{% endif %}{{ field.errors }}{% if field.help_text %}<div class="help">{{ field.help_text|safe }}</div>{% endif %}</fieldset>
+{% elif field|is_checkbox %}<div class="field"><label class="check" for="{{ field.id_for_label }}">{{ field }} {{ field.label }}</label>{{ field.errors }}</div>
+{% else %}<div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}{% if field.help_text %}<div class="help" id="{{ field.auto_id }}_helptext">{{ field.help_text|safe }}</div>{% endif %}</div>
+{% endif %}{% endfor %}

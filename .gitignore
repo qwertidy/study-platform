@@ -1,0 +1,17 @@
+.env
+.secret_key*
+backups/
+.venv/
+__pycache__/
+*.pyc
+*.sqlite3
+media/
+logs/
+.tmp/
+.pip-cache/
+runtime-python/
+.deps/
+server-*.log
+.venv-ai/
+.demo/
+tools/cloudflared/

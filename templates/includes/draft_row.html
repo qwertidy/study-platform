@@ -1,0 +1,6 @@
+<section class="panel draft-row" data-row>
+  <div class="section-head"><h2 data-heading>第 {{ number }} 步</h2><label class="check remove">{{ form.DELETE }} 刪除這一步</label></div>
+  {{ form.raw_minutes }}{{ form.non_field_errors }}
+  {% for field in form.visible_fields %}{% if field.name == 'depends_on' %}<fieldset data-depends><legend>{{ field.label }}</legend><div class="choices">{% for choice in field %}<label for="{{ choice.id_for_label }}">{{ choice.tag }} <span>{{ choice.choice_label }}</span></label>{% endfor %}</div><p class="help" data-none hidden>前面沒有其他步驟，可直接開始。</p>{{ field.errors }}</fieldset>
+  {% elif field.name != 'DELETE' %}<div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}{% if field.name == 'minutes' %}<p class="help" data-long hidden>超過 90 分鐘，考慮拆成兩步會比較好安排。</p>{% endif %}</div>{% endif %}{% endfor %}
+</section>

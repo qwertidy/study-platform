@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% block title %}確認課表{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'import_timetable' %}">← 重新選擇檔案</a>
+<div class="page-head"><div><h1>確認課表</h1><p class="muted">讀到 {{ rows|length }} 個上課時段，連續的節次已合併。請對照原本的課表，確認後才會儲存，排程會避開這些時間。</p></div></div>
+{% if guessed %}<p class="notice">這張課表沒有格線，無法確定課程跨幾節。請逐項核對開始和結束時間。</p>{% endif %}
+{% if has_known %}<p class="notice">沒有勾選的項目先前已經匯入，不必重複加入。</p>{% endif %}
+<form method="post" action="{% url 'import_timetable' %}">{% csrf_token %}{{ rows.management_form }}{{ rows.non_form_errors }}
+<section class="panel"><h2 style="margin-bottom:14px">學期</h2><div class="form-row three">{% include 'includes/fields.html' with form=dates %}</div></section>
+<section class="panel"><h2>上課時段</h2>
+{% for row in rows %}<fieldset class="class-row"><legend class="skip">第 {{ forloop.counter }} 項</legend>
+{% for field in row.visible_fields %}<div class="field f-{{ field.name }}"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}</fieldset>{% endfor %}
+</section>
+<div class="actions" style="margin-top:20px"><button type="submit">建立課程與固定行程</button><a class="button secondary" href="{% url 'time_settings' %}">取消</a></div>
+</form>
+{% endblock %}

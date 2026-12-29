@@ -1,0 +1,1 @@
+<ul class="cited">{% for sentence in sentences %}<li>{{ sentence.text }}<br><a class="small" href="{{ sentence.chunk.url }}" target="_blank" rel="noopener noreferrer">來源：{{ sentence.chunk.title }}（{{ sentence.chunk.site }}）</a></li>{% endfor %}</ul><p class="small muted">公式的上標與下標可能遺失，例如 x² 顯示成 x2，請以原網頁為準。內容取自維基百科與 Stack Overflow，依 CC BY-SA 授權。</p>

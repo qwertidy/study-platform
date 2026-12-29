@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% block title %}處理講義{% endblock %}
+{% block content %}
+<div class="narrow">
+<a class="back-link" href="{% url 'course_detail' document.course_id %}">← 返回{{ document.course.name }}</a>
+<div class="page-head"><div><h1 role="status" id="state">{% if document.status == 'failed' %}這份講義無法使用{% elif document.status == 'ready' %}需要重新處理{% else %}準備處理講義{% endif %}</h1><p class="muted">{{ document.title }}</p></div></div>
+<div class="panel">
+  {% if document.status == 'failed' %}<p class="message error">{{ document.error }}</p>{% elif document.status == 'ready' %}<p>教材查詢用的模型已經更換，這份講義要重新處理才能查詢。</p>{% else %}<p>通常不到一分鐘。處理在這台電腦上進行，講義不會傳到外部。</p>{% endif %}
+  <div class="actions" style="margin-top:20px"><form id="run" method="post" action="{% url 'index_document' document.pk %}">{% csrf_token %}<button type="submit">{% if document.status == 'pending' %}開始處理{% else %}重新處理{% endif %}</button></form>{% if document.status == 'failed' %}<form method="post" action="{% url 'delete_document' document.pk %}">{% csrf_token %}<button type="submit" class="danger">刪除，改傳其他檔案</button></form>{% endif %}</div>
+</div>
+</div>
+<script>
+const form = document.getElementById('run');
+form.addEventListener('submit', () => {
+  document.getElementById('state').textContent = '正在讀取講義並建立索引…';
+  form.querySelector('button').disabled = true;
+});
+{% if document.status == 'pending' %}form.requestSubmit();{% endif %}
+</script>
+{% endblock %}

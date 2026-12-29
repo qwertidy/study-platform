@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="narrow">
+  {% if task %}<a class="back-link" href="{% url 'task_detail' task.pk %}">← 返回 {{ task.title }}</a>{% else %}<a class="back-link" href="{% url 'dashboard' %}">← 返回我的課業</a>{% endif %}
+  <div class="page-head"><div><h1>{{ title }}</h1>{% if intro %}<p class="muted">{{ intro }}</p>{% endif %}</div></div>
+  {% if needs_course %}<div class="empty"><p>課業需要屬於一門課，請先新增課程。</p><a class="button" href="{% url 'add_course' %}">新增課程</a></div>
+  {% else %}{% include 'includes/estimate_hint.html' %}<form class="panel" method="post">{% csrf_token %}{% include 'includes/fields.html' %}<div class="actions"><button type="submit">儲存</button><a class="button secondary" href="{% if task %}{% url 'task_detail' task.pk %}{% else %}{% url 'dashboard' %}{% endif %}">取消</a></div></form>{% endif %}
+</div>
+{% endblock %}

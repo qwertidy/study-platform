@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% load planner_ui %}
+{% block title %}{{ name }}{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'dashboard' %}">← 返回我的課業</a>
+<div class="page-head"><div><h1>{{ name }}{% if course.archived_at %} <span class="tag">已封存</span>{% endif %}</h1><p class="muted">{% if course.code %}{{ course.code }}，{% endif %}{% if course.semester %}{{ course.semester }}，{% endif %}{{ open_rows|length }} 項未完成，{{ done_rows|length }} 項已完成</p></div><a class="button" href="{% url 'add_task' %}?course={{ course.pk }}">新增課業</a></div>
+<div class="columns">
+  <section>
+    <div class="section-head"><h2>課業</h2></div>
+    {% if open_rows %}<ul class="task-list">{% for row in open_rows %}{% include 'includes/task_row.html' %}{% endfor %}</ul>{% else %}<div class="empty"><p>這門課目前沒有待辦的課業。</p></div>{% endif %}
+    {% if done_rows %}<details style="margin-top:16px"><summary>已完成的課業（{{ done_rows|length }}）</summary><ul class="task-list">{% for row in done_rows %}{% include 'includes/task_row.html' %}{% endfor %}</ul></details>{% endif %}
+  </section>
+  <aside>
+    {% if course.note %}<section class="panel" style="margin-bottom:16px"><h2>備註</h2><p style="margin-top:6px;overflow-wrap:anywhere">{{ course.note|linebreaksbr }}</p></section>{% endif %}
+    <section class="panel" style="margin-bottom:16px"><h2>學習資料</h2>
+      {% if documents %}<ul class="rows small">{% for document in documents %}<li><span>{% if document.status == 'ready' %}<a href="{% url 'document_file' document.pk %}" target="_blank" rel="noopener">{{ document.title }}</a><br><span class="muted">{{ document.page_count }} 頁{% if document.empty_pages %}，{{ document.empty_pages }} 頁沒有文字{% endif %}</span>{% if not document.is_current %}<br><a href="{% url 'document_status' document.pk %}">需要重新處理</a>{% endif %}{% else %}<strong>{{ document.title }}</strong><br><a href="{% url 'document_status' document.pk %}">{{ document.get_status_display }}，查看</a>{% endif %}</span><form method="post" action="{% url 'delete_document' document.pk %}" onsubmit="return confirm('確定刪除這份講義？之後查詢不會再找到它；已加到步驟的片段會保留，但無法再開啟原頁。')">{% csrf_token %}<button type="submit" class="danger compact" aria-label="刪除講義 {{ document.title }}">刪除</button></form></li>{% endfor %}</ul>{% endif %}
+      <p class="muted small" style="margin:6px 0 14px">搜尋和這門課有關的網頁。要把網頁留在課業裡，請從步驟的「找學習資料」加入。</p><a class="button compact" href="{% url 'course_search' course.pk %}">找學習資料</a> <a class="button secondary compact" href="{% url 'course_helper' course.pk %}">學習助理</a></section>
+    <form class="panel" method="post"><h2 style="margin-bottom:14px">課程設定</h2>{% csrf_token %}{% include 'includes/fields.html' %}<button type="submit">儲存</button></form>
+    <form class="panel" method="post" action="{% url 'archive_course' course.pk %}" style="margin-top:16px">{% csrf_token %}{% if course.archived_at %}<p class="small" style="margin-bottom:12px">這門課不會出現在首頁的課程清單。</p><button type="submit" class="secondary">恢復課程</button>{% else %}<h2>封存課程</h2><p class="small muted" style="margin:6px 0 12px">封存後會從首頁的課程清單隱藏，課業與進度紀錄都會保留。</p>{% if active_count %}<p><label class="check-line"><input type="checkbox" name="pause" checked> 一併暫停 {{ active_count }} 項未完成的課業</label></p>{% endif %}<button type="submit" class="secondary">封存課程</button>{% endif %}</form>
+    <form method="post" action="{% url 'delete_course' course.pk %}" style="margin-top:16px" onsubmit="return confirm('確定刪除這門課？會一併刪除 {{ task_count }} 項課業、{{ step_count }} 個步驟、進度紀錄{% if documents %}、{{ documents|length }} 份講義{% endif %}與 {{ slot_count }} 個已排時段，而且無法復原。')">{% csrf_token %}<button type="submit" class="danger">刪除課程</button></form>
+  </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% block title %}AI 品質統計{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>AI 品質統計</h1><p class="muted">步驟草案的產生結果，以及學生儲存前改了多少。只記錄數字，不記錄課業或步驟內容。</p></div></div>
+{% for row in rows %}<section class="panel">
+  <h2>{{ row.model }}，提示詞版本 {{ row.version }}</h2>
+  <dl class="stats">
+    <div><dt>成功率</dt><dd>{{ row.success }}%</dd><p class="small muted">{{ row.runs }} 次中 {{ row.ok }} 次；無法連線 {{ row.connection }}、格式錯誤 {{ row.format }}</p></div>
+    <div><dt>耗時中位數</dt><dd>{% if row.seconds is None %}尚無資料{% else %}{{ row.seconds }} 秒{% endif %}</dd><p class="small muted">只計算成功的草案</p></div>
+    <div><dt>採用率</dt><dd>{% if row.adopted is None %}尚無資料{% else %}{{ row.adopted }}%{% endif %}</dd><p class="small muted">{{ row.ok }} 份草案中儲存 {{ row.saved }} 份</p></div>
+    <div><dt>學生的調整</dt><dd>{% if row.kept is None %}尚無資料{% else %}{{ row.kept }}% 未改{% endif %}</dd><p class="small muted">{% if row.kept is not None %}{{ row.proposed }} 個步驟中修改 {{ row.edited }}%、刪除 {{ row.deleted }}%；另新增 {{ row.added }} 個{% endif %}</p></div>
+  </dl>
+</section>{% empty %}<div class="empty"><p>還沒有紀錄。產生第一份 AI 步驟草案後，這裡會顯示統計。</p></div>{% endfor %}
+{% endblock %}

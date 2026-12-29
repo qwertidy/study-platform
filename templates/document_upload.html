@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% block title %}上傳講義{% endblock %}
+{% block content %}
+<div class="narrow">
+<a class="back-link" href="{% url 'course_detail' course.pk %}">← 返回{{ course.name }}</a>
+<div class="page-head"><div><h1>上傳講義</h1><p class="muted">上傳後會讀取文字並建立索引，之後能從步驟找到相關的頁面。</p></div></div>
+<form class="panel" method="post" enctype="multipart/form-data">{% csrf_token %}
+  {% include 'includes/fields.html' %}
+  <div class="actions"><button type="submit">上傳並處理</button><a class="button secondary" href="{% url 'course_detail' course.pk %}">取消</a></div>
+</form>
+</div>
+<script>
+const input = document.getElementById('id_file');
+input.addEventListener('change', () => {
+  const file = input.files[0];
+  input.setCustomValidity(file && file.size > 30 * 1024 * 1024 ? '檔案超過 30 MB，請分成幾份再上傳' : '');
+  input.reportValidity();
+});
+</script>
+{% endblock %}
