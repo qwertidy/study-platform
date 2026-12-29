@@ -2,6 +2,7 @@
 next to the files that start and stop it.
 
     python tools/build_image.py --save C:/somewhere
+    python tools/build_image.py --push ghcr.io/account/study-platform-all:latest
 
 The language model and the recognition models are taken from this computer. The part of Gemma that looks at
 pictures (about 1 GB) is left out: the website only gives it text, pictures are read by PaddleOCR.
@@ -16,6 +17,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 IMAGE = "study-platform-all:latest"
+MODEL_LINE = "COPY --from=gemma --chown=app . /models\n"
+PART = 400_000_000  # GitHub gives each layer ten minutes, so the model is sent in parts that a slow connection can manage
 MODEL = "gemma4:e2b"
 OCR = ("PP-OCRv5_server_det", "PP-OCRv5_server_rec")
 UNUSED = {"application/vnd.ollama.image.projector", "application/vnd.ollama.manifest.list.v2+json", "application/vnd.docker.distribution.manifest.v2+json"}
@@ -43,6 +46,29 @@ def gather_gemma(target):
         share(store / blob, target / blob)
     (target / place).parent.mkdir(parents=True)
     (target / place).write_text(json.dumps(manifest), encoding="utf-8")
+
+
+def split_gemma(gemma):
+    """Move large files into numbered parts, one layer each. docker/start.sh joins them. Returns the Dockerfile to use."""
+    rest = gemma / "rest"
+    rest.mkdir()
+    for name in ("blobs", "manifests"):
+        (gemma / name).rename(rest / name)
+    lines = ["COPY --from=gemma --chown=app rest /models\n"]
+    for blob in [file for file in (rest / "blobs").iterdir() if file.stat().st_size > PART]:
+        with blob.open("rb") as source:
+            number = 0
+            while data := source.read(PART):
+                part = gemma / f"part{number:02}" / blob.name / f"{number:02}"
+                part.parent.mkdir(parents=True)
+                part.write_bytes(data)
+                lines.append(f"COPY --from=gemma --chown=app part{number:02} /model-parts\n")
+                number += 1
+        blob.unlink()  # only the second name made by share()
+    dockerfile = (ROOT / "docker" / "all.Dockerfile").read_text(encoding="utf-8")
+    if MODEL_LINE not in dockerfile:
+        raise SystemExit("docker/all.Dockerfile 裡找不到複製模型的那一行")
+    return dockerfile.replace(MODEL_LINE, "".join(lines))
 
 
 def gather_ocr(target):
@@ -73,14 +99,19 @@ def save(folder):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--save", type=Path, metavar="資料夾")
+    parser.add_argument("--push", metavar="名稱", help="上傳到映像檔倉庫，需要先 docker login")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="study-image-", dir=Path.home()) as work:
         gemma, ocr = Path(work, "gemma"), Path(work, "ocr")
         gather_gemma(gemma)
         gather_ocr(ocr)
-        subprocess.run(["docker", "buildx", "build", "-f", "docker/all.Dockerfile", "--provenance=false",
-                        "--output", f"type=image,name={IMAGE},compression=zstd,compression-level=19,force-compression=true,unpack=true",
-                        "--build-arg", f"OLLAMA_IMAGE={ollama_image()}", "--build-context", f"gemma={gemma}", "--build-context", f"ocr={ocr}", "."], cwd=ROOT, check=True)
+        image = args.push or IMAGE
+        dockerfile = split_gemma(gemma) if args.push else (ROOT / "docker" / "all.Dockerfile").read_text(encoding="utf-8")
+        subprocess.run(["docker", "buildx", "build", "-f", "-", "--provenance=false",
+                        "--output", f"type=image,name={image},compression=zstd,compression-level=19,force-compression=true,unpack=true",
+                        "--build-arg", f"OLLAMA_IMAGE={ollama_image()}", "--build-context", f"gemma={gemma}", "--build-context", f"ocr={ocr}", "."], cwd=ROOT, check=True, input=dockerfile.encode())
+    if args.push:
+        subprocess.run(["docker", "push", args.push], check=True)
     if args.save:
         save(args.save)
 

@@ -15,6 +15,16 @@ fi
 PGPASSWORD=$(cat /data/private/db_password)
 export PGPASSWORD DATABASE_URL="postgresql://study:$PGPASSWORD@127.0.0.1:5432/study"
 
+# The image on GitHub holds the language model in parts. Join them once for each new container.
+for parts in /model-parts/*/; do
+  [ -d "$parts" ] || continue
+  model=/models/blobs/$(basename "$parts")
+  [ -f "$model" ] && continue
+  echo "第一次啟動：準備語言模型"
+  cat "$parts"* > "$model.tmp"
+  mv "$model.tmp" "$model"
+done
+
 stopping=
 keep() {  # start again when it ends, so that one part cannot stop the website
   while true; do "$@" || true; echo "重新啟動：$1"; sleep 3; done

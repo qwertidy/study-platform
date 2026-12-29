@@ -184,6 +184,16 @@ AI 步驟的品質由組員評分：用 `manage.py evaluate_steps 評分.csv` �
 
 網站、PostgreSQL 17、圖片辨識、Ollama 與 Gemma 都在同一個映像檔 `study-platform-all`，在其他電腦上不需要安裝 Python 或 Ollama，也不需要網路（查詢網路資料除外）。
 
+也可以直接從 GitHub 下載執行，不需要先建置。電腦要安裝 Docker Desktop，並保留約 20 GB 空間：
+
+```powershell
+docker run -d --name study-platform-all -p 8001:8001 ghcr.io/qwertidy/study-platform-all
+```
+
+第一次會下載約 4.6 GB，完成後約一分鐘可開啟 `http://localhost:8001/`，先建立帳號再使用。有 NVIDIA 顯示卡時可在 `docker run` 後面加上 `--gpus all`。更新這份映像檔時執行 `tools\build_image.py --push ghcr.io/qwertidy/study-platform-all:latest`，模型會分塊上傳，第一次啟動時自動合併。
+
+自己建置並輸出成一個檔案：
+
 ```powershell
 .\.venv\Scripts\python.exe tools\build_image.py --save ..\Docker映像檔
 ```
